@@ -100,7 +100,7 @@ Each benchmark drives continuous pointer or wheel events, warms up for half a se
 
 ## Verified play and visits
 
-The Worker build uses D1. The existing private Site requires ChatGPT sign-in. Standalone Cloudflare hosting checks a Cloudflare Access token and the owner email. Guests on guest-enabled builds may start three different pictures, then replay those pictures at any size. The server enforces this per guest cookie. Clearing cookies creates a new guest. Development without the Worker uses a browser-only limit.
+The Worker build uses D1. The existing private Site requires ChatGPT sign-in. Standalone Cloudflare hosting requires the owner key or a configured Cloudflare Access identity. Guests on guest-enabled builds may start three different pictures, then replay those pictures at any size. The server enforces this per guest cookie. Clearing cookies creates a new guest. Development without the Worker uses a browser-only limit.
 
 **My progress → Moves** shows drops, rotations, edge collection and peeks for each session. Camera and pointer movements are excluded. IndexedDB queues moves during disconnections. The server assigns a game ID and seed, replays numbered moves and stores the first completion separately from the local save. Browser-only games from earlier builds stay local. Server times include breaks. Rapid sequences, repeated exact placements and implausibly fast finishes are flagged for review and excluded from verified scores. An automated player can imitate human play. Flags are signals for review.
 
@@ -110,7 +110,17 @@ The Worker build uses D1. The existing private Site requires ChatGPT sign-in. St
 
 Use the free plan with a D1 database named `pieceful`. Connect the GitHub repository to the `pieceful` Worker. Set the production branch to `develop`, disable preview branches, select Node 22.19 or newer, and set `D1_DATABASE_ID` as a build variable. Use `npm run ci` as the build command and `npm run deploy:cloudflare` as the deploy command. The build runs the tests, exports the UI and bundles the Worker. The deploy command checks the branch, applies D1 migrations, then publishes. Use a build token scoped to this account with Workers Scripts and D1 edit permissions.
 
-Protect the Worker using Cloudflare Access with an owner-only policy. Set runtime secrets `ACCESS_TEAM` (team slug), `ACCESS_AUD` (application audience) and `OWNER_EMAIL`. The Worker denies requests without matching authorization. Keep the worker and database on free plans. Quota exhaustion can interrupt play or delay synchronization. The managed Site uses a separate D1 database, identity provider and release process.
+For a private Worker without a billing account, set the encrypted production runtime variable `OWNER_KEY_HASH`. Generate a random owner key locally using the commands below. Store the key file outside the repository. Only paste the final digest into the dashboard. Open the Worker over HTTPS and enter the key from the file. The browser stores a bearer token in a secure HttpOnly cookie for seven days. The token remains valid on the server until you rotate the verifier. To revoke access, repeat with a fresh key file and replace the production variable.
+
+```sh
+umask 077
+mkdir -p ~/.config/pieceful
+keyfile=~/.config/pieceful/owner-key.txt
+( set -C; openssl rand -base64 32 | tr '+/' '-_' | tr -d '=' > "$keyfile" ) &&
+node -e "const h=s=>require('node:crypto').createHash('sha256').update(s).digest('hex'); console.log(h(h(require('node:fs').readFileSync(process.argv[1],'utf8').trim())))" "$keyfile"
+```
+
+If you already use Cloudflare Access, configure an owner-only policy and set runtime secrets `ACCESS_TEAM` (team slug), `ACCESS_AUD` (application audience) and `OWNER_EMAIL`. Setting `ACCESS_TEAM` disables key login. Both modes deny access by default. Keep the worker and database on free plans. Quota exhaustion can interrupt play or delay synchronization. The managed Site uses a separate D1 database, identity provider and release process.
 
 ## Serve a local or Firebase build
 

@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { ownerSession } from './owner'
 import { visit, report } from './visits'
 import { dayNumber } from '../src/saves/challenge'
 import { initial, replay, validAction, validStart, type Start } from './rules'
@@ -11,6 +12,7 @@ type Env = {
   ACCESS_TEAM?: string
   ACCESS_AUD?: string
   OWNER_EMAIL?: string
+  OWNER_KEY_HASH?: string
 }
 type Game = {
   seed: number
@@ -39,7 +41,7 @@ async function identity(request: Request, env: Env) {
     audience: env.ACCESS_AUD,
     algorithms: ['RS256'],
   })
-  return payload.email === env.OWNER_EMAIL ? payload.sub : null
+  return payload.email === env.OWNER_EMAIL ? (payload.sub ?? null) : null
 }
 function reply(body: unknown, status = 200, cookie?: string) {
   const headers = new Headers({
@@ -279,17 +281,29 @@ export default {
   async fetch(request: Request, env: Env) {
     try {
       const url = new URL(request.url)
-      const user = await identity(request, env)
-      if (!user && !url.hostname.endsWith('.chatgpt.site'))
-        return new Response('Private game', { status: 403 })
+      const site = url.hostname.endsWith('.chatgpt.site')
+      let user: string | null
+      if (!site && env.OWNER_KEY_HASH && !env.ACCESS_TEAM) {
+        const session = await ownerSession(request, env.OWNER_KEY_HASH)
+        if (session instanceof Response) return session
+        user = session ? 'owner' : null
+      } else {
+        user = await identity(request, env)
+      }
+      if (!user && !site) return new Response('Private game', { status: 403 })
       const owner =
         !!user &&
-        !!env.OWNER_EMAIL &&
-        (!url.hostname.endsWith('.chatgpt.site') ||
-          request.headers.get('oai-authenticated-user-email')?.toLowerCase() ===
-            env.OWNER_EMAIL.toLowerCase())
+        (!site ||
+          (!!env.OWNER_EMAIL &&
+            request.headers.get('oai-authenticated-user-email')?.toLowerCase() ===
+              env.OWNER_EMAIL.toLowerCase()))
       if (url.pathname.startsWith('/api/')) return await api(request, env.DB, user ?? null, owner)
-      return await env.ASSETS.fetch(request)
+      const asset = await env.ASSETS.fetch(request)
+      if (site) return asset
+      const response = new Response(asset.body, asset)
+      response.headers.set('Cache-Control', 'private, no-store')
+      response.headers.set('Content-Security-Policy', "frame-ancestors 'none'")
+      return response
     } catch {
       return reply({ error: 'Game service unavailable' }, 503)
     }
