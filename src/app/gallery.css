@@ -883,3 +883,96 @@
 .journal .account {
   min-height: 44px;
 }
+
+.sharedStatus {
+  font:
+    600 15px 'DM Sans Variable',
+    sans-serif;
+  letter-spacing: 0;
+}
+.sharedStatus i,
+.playerKey i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #2f553510;
+}
+.jade {
+  background: #147567;
+}
+.clay {
+  background: #b45833;
+}
+.inviteCode {
+  display: block;
+  margin: 18px auto;
+  border-radius: 12px;
+}
+.inviteLink,
+.playerKey,
+.sharedRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inviteLink input {
+  min-width: 0;
+  flex: 1;
+  padding: 12px;
+  background: #fff;
+  color: var(--green);
+  border: 1px solid #dcdccc;
+  border-radius: 12px;
+  font: inherit;
+}
+.inviteLink .start {
+  margin: 0;
+  width: auto;
+  padding: 0 14px;
+  gap: 6px;
+}
+.playerKey {
+  justify-content: center;
+}
+.playerKey i:last-child {
+  margin-left: 15px;
+}
+.sharedRow {
+  padding: 10px;
+  text-align: left;
+  width: 100%;
+  border-radius: 12px;
+}
+.sharedRow img {
+  width: 68px;
+  border-radius: 6px;
+}
+.sharedRow span {
+  flex: 1;
+}
+.sharedRow small {
+  display: block;
+  margin-top: 4px;
+}
+.roomNotice {
+  z-index: 5;
+  gap: 12px;
+  top: 24%;
+  width: max-content;
+  max-width: 90%;
+}
+.roomNotice button {
+  text-decoration: underline;
+}
+@media (max-width: 760px), (max-height: 539px) {
+  .sharedStatus span {
+    display: none;
+  }
+  .sharedStatus {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .preferences [aria-label='Play mode']:has(button:nth-child(3)) svg {
+    display: none;
+  }
+}

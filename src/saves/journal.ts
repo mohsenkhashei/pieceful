@@ -24,7 +24,7 @@ type Player = { google?: boolean; member: boolean; owner: boolean; key: string; 
 const store = createStore('pieceful-moves', 'events')
 const pendingStore = createStore('pieceful-outbox', 'pending')
 
-async function api<T>(path: string, data?: unknown): Promise<T> {
+export async function api<T>(path: string, data?: unknown): Promise<T> {
   const response = await fetch('/api/' + path, {
     cache: 'no-store',
     signal: AbortSignal.timeout(10000),
@@ -37,7 +37,7 @@ async function api<T>(path: string, data?: unknown): Promise<T> {
       : {}),
   })
   if (response.status === 401) {
-    location.replace('/')
+    location.reload()
     throw Error('Please sign in again.')
   }
   const result = await response.json()

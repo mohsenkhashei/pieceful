@@ -16,6 +16,8 @@ writeFileSync(
     workers_dev: true,
     preview_urls: false,
     keep_vars: true,
+    durable_objects: { bindings: [{ name: 'ROOMS', class_name: 'PuzzleRoom' }] },
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['PuzzleRoom'] }],
     assets: { directory: 'client', binding: 'ASSETS', run_worker_first: true },
     d1_databases: [
       { binding: 'DB', database_name: 'pieceful', database_id: id, migrations_dir: '../drizzle' },

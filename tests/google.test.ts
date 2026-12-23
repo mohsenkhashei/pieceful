@@ -109,3 +109,55 @@ it('allows policy pages without opening the gallery or the API', async () => {
   for (const path of ['/index.html', '/gallery/g-63.webp', '/api/visitors'])
     expect((await call(path)).status).toBe(401)
 })
+
+it('reserves exactly one partner, keeps membership private and rejects foreign socket origins', async () => {
+  const sockets = {
+    idFromName: vi.fn(),
+    get: () => ({ fetch: vi.fn(async () => new Response('accepted')) }),
+  }
+  Object.assign(env, { ROOMS: sockets })
+  const cookies = []
+  for (const id of ['411', '412', '413']) {
+    const signed = await login(id, id + '@example.com')
+    const cookie = signed.headers.get('set-cookie')!.split(';')[0]
+    cookies.push(cookie)
+    await call('/api/me', cookie)
+  }
+  const [host, friend, third] = cookies
+  const config = {
+    src: '/coast.webp',
+    mode: 'Relax',
+    size: 50,
+    hard: false,
+    width: 1280,
+    height: 740,
+  }
+  expect((await call('/api/rooms', '', JSON.stringify(config))).status).toBe(401)
+  expect(
+    (await call('/api/rooms', host, JSON.stringify({ ...config, src: '/unknown' }))).status,
+  ).toBe(400)
+  const room = await (await call('/api/rooms', host, JSON.stringify(config))).json()
+  const join = '/api/rooms/join?id=' + room.id
+  const socket = (cookie: string, source = origin) =>
+    worker.fetch(
+      new Request(origin + '/api/rooms/socket?id=' + room.id, {
+        headers: { cookie, origin: source, Upgrade: 'websocket' },
+      }),
+      env,
+    )
+  expect((await socket(friend)).status).toBe(403)
+  expect((await socket(host, 'https://another.example')).status).toBe(403)
+  expect(await (await call(join, host, '{}')).json()).toMatchObject({ host: true, paired: false })
+  const seats = await Promise.all([friend, third].map((cookie) => call(join, cookie, '{}')))
+  expect(seats.map((r) => r.status).sort()).toEqual([200, 403])
+  const [partner, outsider] = seats[0].ok ? [friend, third] : [third, friend]
+  expect(await (await call(join, partner, '{}')).json()).toMatchObject({
+    host: false,
+    paired: true,
+    seed: room.seed,
+  })
+  expect(await (await call('/api/rooms', outsider)).json()).toEqual([])
+  expect((await socket(outsider)).status).toBe(403)
+  expect(await (await socket(partner)).text()).toBe('accepted')
+  expect(await (await call('/api/rooms', host)).text()).not.toContain('google:')
+})

@@ -53,7 +53,7 @@ async function startSession({credential}){
   message.textContent='Opening your table…'
   try {
     const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential})})
-    if(r.ok){location.replace('/');return}
+    if(r.ok){location.reload();return}
   }catch{}
   retry()
 }
@@ -141,10 +141,10 @@ export async function googleSession(
   }
   if (token) {
     const row = await db
-      .prepare('SELECT user_id FROM sessions WHERE token_hash=? AND expires_at>?')
+      .prepare('SELECT user_id,expires_at FROM sessions WHERE token_hash=? AND expires_at>?')
       .bind(await hash(token), now)
-      .first<{ user_id: string }>()
-    if (row) return row.user_id
+      .first<{ user_id: string; expires_at: number }>()
+    if (row) return row
   }
   return request.method === 'GET' && url.pathname === '/' ? signIn(client, verification) : denied()
 }

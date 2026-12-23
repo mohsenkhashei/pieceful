@@ -110,6 +110,14 @@ The Worker build uses D1. The existing private Site requires ChatGPT sign-in. St
 
 Use the free plan with a D1 database named `pieceful`. Connect the GitHub repository to the `pieceful` Worker. Set the production branch to `develop`, disable preview branches, select Node 22.19 or newer, and set `D1_DATABASE_ID` as a build variable. Use `npm run ci` as the build command and `npm run deploy:cloudflare` as the deploy command. The build runs the tests, exports the UI and bundles the Worker. The deploy command checks the branch, applies D1 migrations, then publishes. Use a build token scoped to this account with Workers Scripts and D1 edit permissions.
 
+### Puzzle Together
+
+The Google-enabled Worker binds `ROOMS` to a SQLite Durable Object per shared table. D1 reserves the host and the first signed-in partner who accepts. The room orders moves, locks pickups and atomically saves the board and move log. Idle sockets can hibernate. Keep the SQLite migration in the Wrangler config when deploying on Workers Free. Quota exhaustion can interrupt play.
+
+1. Pick a regular picture, size and rotation, then choose **Together → Invite a friend**. Share the private link or QR code with one person.
+2. Join with a different Google account. Try dragging different pieces at once, sorting into trays and zooming independently. A third account should be refused.
+3. Leave and return through **Gallery → Shared tables**. The last confirmed move should persist. Only one screen per account can control a given table at once. Co-op does not replace solo saves or submit leaderboard scores.
+
 ### Google sign-in for all players
 
 Create a Web application client in [Google Auth Platform](https://console.cloud.google.com/auth/clients) with an external audience and the exact HTTPS origin of the Worker under authorized JavaScript origins. Use the Google Identity Services popup with the default sign-in scopes. No client secret, billing account or redirect URI is needed by the Worker. Publish the Google sign-in app for external users.

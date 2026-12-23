@@ -215,7 +215,7 @@ export class Puzzle {
     }
   }
 
-  drop(group: Group) {
+  drop(group: Group, blocked?: Group) {
     if (group === this.fixed || group.tray) return group
     const { pieces, w, h } = this.layout
     let distance = Math.min(w, h) * 0.28
@@ -227,7 +227,8 @@ export class Puzzle {
       for (const id of group.ids) {
         for (const neighbor of pieces[id].neighbors) {
           const other = this.groups[neighbor]
-          if (other === group || other.tray || other.turn !== group.turn) continue
+          if (other === group || other === blocked || other.tray || other.turn !== group.turn)
+            continue
           const gap = Math.hypot(group.x - other.x, group.y - other.y)
           if (gap <= distance) {
             if (target?.x !== other.x || target.y !== other.y) aligned.clear()

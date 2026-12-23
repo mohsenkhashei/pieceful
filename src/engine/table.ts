@@ -1,4 +1,4 @@
-import { Application, Container, Sprite } from 'pixi.js'
+import { Application, Container, Graphics, Sprite } from 'pixi.js'
 import gsap from 'gsap'
 import { bake, board, footprint } from './atlas'
 import { celebrate } from './finish'
@@ -21,6 +21,9 @@ import {
 import { createRack, type TrayState } from './trays'
 import type { Action } from './actions'
 
+import { connect, type Presence } from './connection'
+import type { Grip, Position, Room } from './together'
+
 export type TableState = {
   sequence?: number
   puzzle: PuzzleState
@@ -33,6 +36,9 @@ export type TableState = {
 }
 
 type Options = {
+  room?: Room
+  onPresence: (status: Presence) => void
+  onNotice: (message: string) => void
   pour?: { width: number; height: number }
   onAction: (sequence: number, action: Action, placed: number) => void
   saved?: TableState
@@ -96,7 +102,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   if (saved) puzzle.restore(saved.puzzle)
   let sequence = saved?.sequence ?? 0
   function record(action: Action) {
-    options.onAction(++sequence, action, puzzle.fixed.ids.length)
+    if (!options.room) options.onAction(++sequence, action, puzzle.fixed.ids.length)
   }
   const { w, h, pieces } = layout
   const atlas = bake(layout, image)
@@ -150,6 +156,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       if (z === zoomTarget) focus = undefined
       else invalidate()
     }
+    peerDot?.scale.set(1 / (base * camera.zoom))
     if (previous.x !== camera.x || previous.y !== camera.y || previous.zoom !== camera.zoom) {
       Object.assign(previous, camera)
       clearTimeout(settled)
@@ -226,6 +233,10 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   }
   function tray(name?: string, collect = false) {
     if (pointers.size) return
+    if (live && (collect || (name && !puzzle.trays.includes(name)))) {
+      if (!live.canEdit()) return options.onNotice('Please wait for the table to sync.')
+      live.sort(name ?? EDGES, collect)
+    }
     if (
       collect &&
       (!puzzle.trays.includes(EDGES) ||
@@ -268,8 +279,13 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     return s
   }
   function moveGroup(group: Group) {
+    live?.drag(group)
     shadow.alpha = lift.amount * 0.27
     const pivot = center(pickedId)
+    if (marker) {
+      marker.position.set(pivot.x, pivot.y)
+      marker.scale.set(1 / (base * camera.zoom))
+    }
     const factor = 1 + lift.amount * 0.035
     group.ids.forEach((id, i) => {
       const c = center(id),
@@ -284,6 +300,16 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     invalidate()
   }
   function grab(id: number, p: Point, separate = false) {
+    if (live && !live.canEdit()) return options.onNotice('Please wait for the table to sync.')
+    if (
+      remote &&
+      performance.now() - peerSeen < 15000 &&
+      (remote.piece === id ||
+        (puzzle.groups[id] !== puzzle.fixed && puzzle.groups[id] === puzzle.groups[remote.piece]))
+    ) {
+      options.onNotice('Your friend is holding that piece.')
+      return
+    }
     started = true
     session.resume(performance.now())
     const wasPlaced = puzzle.groups[id] === puzzle.fixed
@@ -304,6 +330,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       g.y += p.y - c.y
       g.tray = undefined
     }
+    live?.grab(id, separate, g)
+    if (marker) marker.visible = true
     anchor = { x: p.x - g.x, y: p.y - g.y }
     for (const member of g.ids) {
       gsap.killTweensOf(sprites[member])
@@ -316,6 +344,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   }
   function release(p: Point, turns = 0, cancel = false) {
     if (!held) return
+    if (marker) marker.visible = false
     const moving = held
     held = undefined
     delete host.dataset.dragging
@@ -335,7 +364,9 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       if (turns) turnAround(moving, center(pickedId), turns)
       if (rack.contains(p)) moving.tray = rack.active
     }
-    const target = cancel ? puzzle.groups[pickedId] : puzzle.drop(moving)
+    const target = cancel
+      ? puzzle.groups[pickedId]
+      : puzzle.drop(moving, remote && puzzle.groups[remote.piece])
     if (!cancel && (!tap || turns || target !== moving)) {
       session.move(puzzle.fixed.ids.length)
       record({
@@ -369,11 +400,12 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     else if (rack.active) rack.refresh()
     if (target === puzzle.fixed) onPlaced(target.ids.length)
     invalidate()
+    live?.release(cancel ? undefined : moving)
     if (cancel) return
     if (target !== moving) {
       const finished = puzzle.fixed.ids.length === size
-      options.onSnap(finished)
-      if (finished) {
+      if (!live || !finished) options.onSnap(finished)
+      if (finished && !live) {
         const result = session.finish(size, performance.now())
         rack.show()
         reset()
@@ -664,7 +696,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   const previous = { ...camera }
   let settled: number | undefined
   function save(edited = true, closing = false) {
-    if (signal.aborted) return
+    if (signal.aborted || options.room) return
     if (settled !== undefined) edited = true
     clearTimeout(settled)
     settled = undefined
@@ -717,6 +749,9 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     'abort',
     () => {
       clearTimeout(settled)
+      if (peer) gsap.killTweensOf(peer.children)
+      delete host.dataset.partner
+      delete host.dataset.dragging
       clearInterval(heartbeat)
       observer.disconnect()
       clearFinish?.()
@@ -731,6 +766,114 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     },
     { once: true },
   )
+  function dot(host: boolean) {
+    const dot = carry.addChild(
+      new Graphics()
+        .circle(0, 0, 6)
+        .fill(host ? 0x147567 : 0xb45833)
+        .stroke({ width: 2, color: 0xffffff }),
+    )
+    dot.visible = false
+    return dot
+  }
+  const marker = options.room && dot(options.room.host)
+  const peer = options.room && carry.addChild(new Container())
+  const peerDot = options.room && dot(!options.room.host)
+  let peerSeen = 0
+  let remote: (Grip & Position) | undefined
+  function holding(next?: Grip & Position) {
+    if (!peer || !peerDot) return
+    peerSeen = performance.now()
+    if (!next || next.piece !== remote?.piece) {
+      for (const copy of peer.removeChildren()) {
+        sprites[Number(copy.label)].renderable = true
+        gsap.killTweensOf(copy)
+        copy.destroy()
+      }
+      peerDot.visible = false
+      delete host.dataset.partner
+      if (next) {
+        const g = puzzle.groups[next.piece]
+        const ids = g === puzzle.fixed || (next.separate && !g.tray) ? [next.piece] : g.ids
+        for (const id of ids) {
+          sprites[id].renderable = false
+          const copy = silhouette(peer, id)
+          copy.label = String(id)
+          copy.alpha = 0.94
+        }
+        peerDot.visible = true
+        host.dataset.partner = 'holding'
+      }
+    }
+    if (next) {
+      for (const copy of peer.children) {
+        const id = Number(copy.label)
+        const p = rotate({ x: pieces[id].x + w / 2, y: pieces[id].y + h / 2 }, next.turn)
+        const x = p.x + next.x,
+          y = p.y + next.y
+        copy.angle = next.turn * 90
+        if (motion && remote?.piece === next.piece)
+          gsap.to(copy, {
+            x,
+            y,
+            duration: 0.08,
+            ease: 'none',
+            overwrite: true,
+            onUpdate: invalidate,
+          })
+        else copy.position.set(x, y)
+        if (id === next.piece) peerDot.position.set(x, y)
+      }
+      peerDot.scale.set(1 / (base * camera.zoom))
+    }
+    remote = next
+    invalidate()
+  }
+  let first = true
+  const live =
+    options.room &&
+    connect(options.room, signal, {
+      status: options.onPresence,
+      notice: options.onNotice,
+      holding,
+      cancel() {
+        pending = undefined
+        pointers.clear()
+        if (held) release({ x: 0, y: 0 }, 0, true)
+      },
+      display(board, initial) {
+        pending = undefined
+        const was = puzzle.fixed.ids.length
+        puzzle.restore(board.puzzle)
+        // Reapply our pickup over a concurrent drop without moving the local hand.
+        if (held) {
+          puzzle.lift(pickedId, held.ids.length === 1)
+          for (const id of held.ids) puzzle.groups[id] = held
+        }
+        gsap.killTweensOf(sprites)
+        for (const id of board.order) if (puzzle.groups[id] !== held) place(id)
+        if (rack.active && !puzzle.trays.includes(rack.active)) rack.show()
+        else rack.refresh()
+        const count = puzzle.fixed.ids.length
+        onPlaced(count)
+        if (count === size && !clearFinish) {
+          rack.show()
+          reset()
+          if (!initial) options.onSnap(true)
+          const result = session.finish(size, performance.now())
+          clearFinish = celebrate(stage, image, motion && !initial, invalidate, () =>
+            options.onFinish(result),
+          )
+        } else if (count !== size) {
+          clearFinish?.()
+          clearFinish = undefined
+          if (!initial && count > was) options.onSnap(false)
+          if (first) reset()
+        }
+        first = false
+        invalidate()
+      },
+    })
   for (const id of saved?.order ?? pieces.map((p) => p.id)) place(id)
   rack.show(saved?.active, saved?.page)
   outline.visible = saved?.outline ?? true

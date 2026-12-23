@@ -13,6 +13,7 @@ import {
   PawPrint,
   Timer,
   Trophy,
+  Users,
 } from 'lucide-react'
 import { sizes, type Size } from '../engine/puzzle'
 import { type Session, timeLabel, type Mode } from '../engine/session'
@@ -43,7 +44,9 @@ export function Gallery({
   choose,
   library,
   resume,
+  tables,
 }: {
+  tables: () => void
   library: Library
   choose: (picture: Picture, daily?: string) => void
   resume?: () => void
@@ -71,6 +74,12 @@ export function Gallery({
           <button className="pill back" onClick={resume}>
             <ArrowLeft />
             Back to table
+          </button>
+        )}
+        {library.journal.player?.google && (
+          <button className="pill back" onClick={tables}>
+            <Users />
+            Shared tables
           </button>
         )}
         <div className="filters pill" role="group" aria-label="Categories">
@@ -194,11 +203,12 @@ export function Setup({
   daily?: string
   library: Library
   playing: boolean
-  start: (options: GameOptions) => Promise<void>
+  start: (options: GameOptions, together: boolean) => Promise<void>
 }) {
   const [size, setSize] = useState<Size>(50)
   const [hard, setHard] = useState(false)
   const [mode, setMode] = useState<Mode>(daily ? 'Challenge' : 'Relax')
+  const [together, setTogether] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const allowed = library.canStart(picture.src)
@@ -210,7 +220,9 @@ export function Setup({
         {daily && <p className="dayLabel">Daily puzzle · {daily} UTC</p>}
         <h2 id="title">{picture.title}</h2>
         <Credit picture={picture} />
-        {mode === 'Challenge' && <Leaderboard key={board} library={library} board={board} />}
+        {!together && mode === 'Challenge' && (
+          <Leaderboard key={board} library={library} board={board} />
+        )}
       </div>
       <div className="preferences">
         <h3>Pieces</h3>
@@ -232,23 +244,52 @@ export function Setup({
         </div>
         <h3>Play mode</h3>
         <div className="choices" role="group" aria-label="Play mode">
-          <button aria-pressed={mode === 'Relax'} onClick={() => setMode('Relax')}>
+          <button
+            aria-pressed={!together && mode === 'Relax'}
+            onClick={() => {
+              setTogether(false)
+              setMode('Relax')
+            }}
+          >
             <Leaf />
             Relax
           </button>
-          <button aria-pressed={mode === 'Challenge'} onClick={() => setMode('Challenge')}>
+          <button
+            aria-pressed={!together && mode === 'Challenge'}
+            onClick={() => {
+              setTogether(false)
+              setMode('Challenge')
+            }}
+          >
             <Trophy />
             Challenge
           </button>
+          {!daily && library.journal.player?.google && (
+            <button
+              aria-label="Puzzle Together"
+              aria-pressed={together}
+              onClick={() => {
+                setTogether(true)
+                setMode('Relax')
+              }}
+            >
+              <Users />
+              Together
+            </button>
+          )}
         </div>
         <p className="hint" aria-live="polite">
-          {mode === 'Relax'
-            ? 'No timer or score. Peek as often as you like.'
-            : daily
-              ? 'Fastest time wins. Finish before midnight UTC to count toward today’s streak.'
-              : 'Timed play. Earn bonuses for fewer moves, placement streaks and finishing without a peek.'}
+          {together
+            ? 'Solve one puzzle together in real time. Your solo table stays saved.'
+            : mode === 'Relax'
+              ? 'No timer or score. Peek as often as you like.'
+              : daily
+                ? 'Fastest time wins. Finish before midnight UTC to count toward today’s streak.'
+                : 'Timed play. Earn bonuses for fewer moves, placement streaks and finishing without a peek.'}
         </p>
-        {playing && <p className="warning">Starting a puzzle clears your current table.</p>}
+        {!together && playing && (
+          <p className="warning">Starting a puzzle clears your current table.</p>
+        )}
         {library.guest && (
           <p className="hint">
             {allowed
@@ -267,14 +308,14 @@ export function Setup({
           onClick={async () => {
             setBusy(true)
             try {
-              await start({ picture, size, hard, mode, daily })
+              await start({ picture, size, hard, mode, daily }, together)
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Could not start puzzle. Try again.')
               setBusy(false)
             }
           }}
         >
-          {busy ? 'Opening…' : 'Start puzzle'} <ArrowRight />
+          {busy ? 'Opening…' : together ? 'Invite a friend' : 'Start puzzle'} <ArrowRight />
         </button>
       </div>
     </>

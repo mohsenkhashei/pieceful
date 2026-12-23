@@ -30,6 +30,7 @@ import {
   X,
   Puzzle,
   Expand,
+  Users,
 } from 'lucide-react'
 import { WindowView, scenes, type Scene } from '../atmosphere/WindowView'
 import sceneCredits from '../atmosphere/credits.json'
@@ -46,13 +47,28 @@ import archive from './archive.json'
 import { boardKey, dayNumber } from '../saves/challenge'
 import { Leaderboard } from './Leaderboard'
 import { configured, Library } from '../saves/library'
-import { hosted } from '../saves/journal'
+import { api, hosted } from '../saves/journal'
 import { Progress } from './Progress'
 
-type Panel = 'progress' | 'help' | 'setup' | 'trays' | 'peek' | 'settings' | 'finish'
+import type { Room } from '../engine/together'
+import type { Presence } from '../engine/connection'
+import { Invite, Tables, roomPicture } from './Together'
+
+type Panel =
+  | 'join'
+  | 'tables'
+  | 'invite'
+  | 'progress'
+  | 'help'
+  | 'setup'
+  | 'trays'
+  | 'peek'
+  | 'settings'
+  | 'finish'
 type GameState = GameOptions & {
   id: string
   seed: number
+  room?: Room
   pour?: { width: number; height: number }
   session: Session
   saved?: TableState
@@ -228,6 +244,30 @@ function Game({ library }: { library: Library }) {
   const [day, setDay] = useState<string>()
   const [selected, setSelected] = useState<Picture>()
   const [browsing, setBrowsing] = useState(!game)
+  const [presence, setPresence] = useState<Presence>('Connecting')
+  const [paired, setPaired] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [invite, setInvite] = useState<string>()
+  const room = game?.room
+  useEffect(() => {
+    if (!library.journal.player?.google) return
+    function incoming() {
+      const id = /^#together=([0-9a-f-]{36})$/.exec(location.hash)?.[1]
+      if (id) {
+        setInvite(id)
+        setPanel('join')
+        dialog.current?.showModal()
+      }
+    }
+    incoming()
+    window.addEventListener('hashchange', incoming)
+    return () => window.removeEventListener('hashchange', incoming)
+  }, [library])
+  useEffect(() => {
+    if (!notice) return
+    const timeout = setTimeout(() => setNotice(''), 3500)
+    return () => clearTimeout(timeout)
+  }, [notice])
   const challenge = game?.mode === 'Challenge'
   const canFocus = !browsing && status === 'ready'
   const focused = canFocus && focus
@@ -262,6 +302,11 @@ function Game({ library }: { library: Library }) {
         host.current!,
         {
           ...options,
+          onPresence: (value) => {
+            setPresence(value)
+            if (value === 'Together') setPaired(true)
+          },
+          onNotice: setNotice,
           onAction: (seq, action, count) => library.journal.append(id, seq, action, count),
           onSave: (snapshot, edited, closing) =>
             library.save(
@@ -324,9 +369,38 @@ function Game({ library }: { library: Library }) {
   }
   function browse() {
     dialog.current?.close()
+    if (room) {
+      history.replaceState(null, '', '/')
+      const solo = restore(library)
+      setGame(solo)
+      setResult(
+        solo && solo.saved?.puzzle.fixed.length === solo.size
+          ? solo.session.finish(solo.size, performance.now())
+          : undefined,
+      )
+      setOutline(solo?.saved?.outline ?? true)
+      setStatus('loading')
+    }
     setBrowsing(true)
   }
-  async function restart(options: GameOptions) {
+  function enterRoom(next: Room) {
+    if (!dialog.current?.open) return
+    const picture = roomPicture(next)
+    if (!picture) throw Error('Picture unavailable. Reload and try again.')
+    table.current?.save(false)
+    history.replaceState(null, '', '/#together=' + next.id)
+    setPresence('Connecting')
+    setPaired(next.paired)
+    setNotice('')
+    setStatus('loading')
+    setResult(undefined)
+    setOutline(true)
+    setBrowsing(false)
+    setGame({ ...next, room: next, picture, mode: 'Relax', session: new Session(), pour: next })
+    if (next.host && !next.paired) show('invite')
+    else dialog.current.close()
+  }
+  async function restart(options: GameOptions, together: boolean) {
     if (!library.canStart(options.picture.src)) throw Error('Guest picture limit reached.')
     const pour = {
       width: window.innerWidth,
@@ -334,6 +408,12 @@ function Game({ library }: { library: Library }) {
         1,
         window.innerHeight - (document.querySelector<HTMLElement>('.window')?.offsetHeight ?? 0),
       ),
+    }
+    if (together) {
+      const { size, mode, hard, picture } = options
+      return enterRoom(
+        await api<Room>('rooms', { src: picture.src, size, mode, hard, width: 1280, height: 740 }),
+      )
     }
     const run = hosted
       ? await library.journal.start({
@@ -368,10 +448,32 @@ function Game({ library }: { library: Library }) {
   return (
     <main data-scene={scene} data-focus={focused || undefined}>
       {!focused && <WindowView scene={scene} />}
-      <h1 className="brand pill">
-        <Puzzle size={28} fill="currentColor" strokeWidth={1.5} />
-        Pieceful
-      </h1>
+      {room ? (
+        <button
+          className="brand pill sharedStatus"
+          title="Puzzle Together"
+          aria-label={'Puzzle Together · ' + presence}
+          onClick={() => show('invite')}
+        >
+          <Users />
+          <span>{presence}</span>
+          <i className={presence === 'Together' ? 'jade' : 'clay'} />
+        </button>
+      ) : (
+        <h1 className="brand pill">
+          <Puzzle size={28} fill="currentColor" strokeWidth={1.5} />
+          Pieceful
+        </h1>
+      )}
+      {room && (notice || presence === 'Reconnecting' || presence === 'Opened elsewhere') && (
+        <div role="status" className="notice pill roomNotice">
+          {notice ||
+            (presence === 'Opened elsewhere'
+              ? 'Table opened on another screen.'
+              : 'Reconnecting to your table…')}
+          {!notice && <button onClick={() => location.reload()}>Reload</button>}
+        </div>
+      )}
       <div className="tools">
         {canFocus && (
           <button
@@ -432,6 +534,7 @@ function Game({ library }: { library: Library }) {
       )}
       {browsing && (
         <Gallery
+          tables={() => show('tables')}
           resume={game ? () => setBrowsing(false) : undefined}
           library={library}
           choose={(picture, daily) => {
@@ -589,6 +692,7 @@ function Game({ library }: { library: Library }) {
         onClose={() => {
           if (dialog.current?.open) return
           clearTimeout(timer.current)
+          if (panel === 'join' && !room) history.replaceState(null, '', '/')
           setSelected(undefined)
           setPanel('help')
         }}
@@ -600,7 +704,11 @@ function Game({ library }: { library: Library }) {
           <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
             <X />
           </button>
-          {panel === 'progress' ? (
+          {panel === 'invite' && room ? (
+            <Invite room={{ ...room, paired }} status={presence} />
+          ) : panel === 'join' || panel === 'tables' ? (
+            <Tables invite={panel === 'join' ? invite : undefined} open={enterRoom} />
+          ) : panel === 'progress' ? (
             <Progress library={library} />
           ) : panel === 'setup' && selected ? (
             <Setup
@@ -676,7 +784,8 @@ function Game({ library }: { library: Library }) {
             <div className="celebration">
               <img src={game.picture.src} alt={game.picture.title} />
               <h2 id="title">Puzzle complete</h2>
-              {hosted && <p role="status">{library.journal.verdict(game.id)}</p>}
+              {room && <p>Shared table saved</p>}
+              {hosted && !room && <p role="status">{library.journal.verdict(game.id)}</p>}
               <p>
                 {game.picture.title} · {game.size.toLocaleString('en-US')} pieces
               </p>
