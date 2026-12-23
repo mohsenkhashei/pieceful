@@ -1,6 +1,6 @@
 # Pieceful
 
-Milestone 4 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 31 photos. The pictures, scenes and tabletop are bundled locally. Reloading clears the session.
+Milestone 5 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 31 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
 
 ## Run locally
 
@@ -11,7 +11,25 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Filter by category, choose a picture, then select 50, 100, 200, 500 or 1,000 pieces. Choose Easy or Hard and a play mode. **Start puzzle** pours a fresh cut. The bottom-right **Gallery** button lets you browse. **Back to table** keeps the puzzle in progress until you start another one or reload.
+Open [localhost:3000](http://localhost:3000). Filter by category, choose a picture, then select 50, 100, 200, 500 or 1,000 pieces. Choose Easy or Hard and a play mode. **Start puzzle** pours a fresh cut. The bottom-right **Gallery** button lets you browse. **Back to table** keeps the puzzle in progress until you start another one.
+
+## Saves and progress
+
+Guest play needs no credentials. The app restores one active table per profile. Starting another puzzle replaces that table and keeps your history. **My progress** shows your finished pictures, sizes, total play time and fastest completion per picture, size, rotation difficulty and mode. Reassembling a solved cut keeps its original finish. The suggested next size is the smallest one you have yet to finish. All sizes stay available.
+
+IndexedDB stores the picture, random cut, rotations, groups, layer order, placed pieces, named trays, tray page, camera, outline setting and timing and scoring data. Saves happen after drops, tray changes and settled camera moves. The timer also saves every five seconds during visible play. Leaving the page pauses the clock and makes a temporary recovery copy in local storage until the IndexedDB write finishes. Room and sound preferences stay on the device. Clearing site data removes local saves.
+
+## Test accounts on localhost
+
+Use Node 22 and Java 21. Run the [Firebase emulators](https://firebase.google.com/docs/emulator-suite/connect_auth) in one terminal.
+
+```sh
+npm run emulators
+```
+
+Set `NEXT_PUBLIC_FIREBASE_EMULATORS=1` in `.env.local` before starting Next.js or building. Open **My progress → Test sign-in → Add new account**. Use fictional details. The demo project uses Authentication on port 9099 and Realtime Database on port 9000, both on loopback. Its account list and remote data are temporary. Restarting the emulators clears them.
+
+A new account copies your guest profile if it has no saved table. Signing out returns to the separate guest table. Try a move, wait for **Synced**, then open the same URL in a private window and select that test account. Offline moves stay local until the connection returns. If two devices edit the same account, the newer table edit by device clock wins. Finish records merge by play ID. Reload to pick up a newer remote table.
 
 ## Pictures and attribution
 
@@ -46,7 +64,7 @@ After the final snap, the picture settles and the results open. **View puzzle** 
 - **No peek** awards two points per piece if you never opened the full picture during play. Opening the same picture in the gallery also counts as a peek.
 - **Streak** awards three points for every move after the first in the longest run of moves that each set a new high for placed pieces. Lifting and replacing the same piece cannot extend a streak.
 
-Time does not affect points. Scores last for the current table only. Accounts, saving and leaderboards come in later milestones.
+Time does not affect points. Leaderboards are planned for Milestone 6.
 
 ## Test
 
@@ -55,6 +73,8 @@ npm test
 npm run build
 npm run test:browser
 ```
+
+With the emulators running and the build configured for local test accounts, run `NEXT_PUBLIC_FIREBASE_EMULATORS=1 npm run test:browser` to include the account test. It copies guest progress, takes a browser offline, checks the synced table in a second browser and verifies sign-out. Other tests cover reloading after a group join, reopening a named tray, closing and reopening a tab, timer restoration and counting a completed puzzle once.
 
 The Playwright suite needs Google Chrome with WebGL 2 and hardware acceleration. It starts or reuses the production server on port 3100. Restart any existing server after rebuilding. The suite decodes every picture and thumbnail, checks filters, modes and switching pictures, assembles all 50 pieces in Challenge, verifies the score with and without a peek, checks group placement, tray moves, lifting placed pieces, timed photo previews, rotation, pinch zoom, scene animation, sound switches and the finish screen, then runs a 1,000-piece benchmark. Screenshots go to `test-results/`.
 
@@ -67,4 +87,13 @@ npm run build
 npm start
 ```
 
-Run the production server behind an HTTPS reverse proxy or use a Next.js host. No service credentials are required for this milestone.
+Run the production server behind an HTTPS reverse proxy or use a Next.js host. For guest-only hosting, leave all Firebase settings unset. Keep the emulator flag off on public hosts. To enable real accounts later, configure [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin), add the host to authorized domains, create a Realtime Database and apply [database.rules.json](database.rules.json) to the intended project. Each user may read and write only their own profile. Set these public web app values before building.
+
+```sh
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_DATABASE_URL=...
+```
+
+Keep service account credentials out of the browser and repository.

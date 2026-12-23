@@ -1,0 +1,118 @@
+import { sizes, type Size } from '../engine/puzzle'
+import type { Mode } from '../engine/session'
+import type { TableState } from '../engine/table'
+
+export type Play = {
+  id: string
+  src: string
+  size: Size
+  mode: Mode
+  hard: boolean
+  seed: number
+}
+type RecordOfPlay = Play & { elapsed: number; finished?: number }
+export type Profile = {
+  version: 1
+  plays: Record<string, RecordOfPlay>
+  table?: { id: string; edited: number; state: TableState }
+}
+
+export const empty = (): Profile => ({ version: 1, plays: {} })
+
+export function checkpoint(
+  profile: Profile,
+  play: Play,
+  state: TableState,
+  edited: boolean,
+  now: number,
+): Profile {
+  const previous = profile.plays[play.id]
+  const finished =
+    previous?.finished ??
+    (state.puzzle.fixed.length === play.size ? state.session.elapsed : undefined)
+  const record = { ...play, elapsed: state.session.elapsed, finished }
+  return {
+    version: 1,
+    plays: { ...profile.plays, [play.id]: record },
+    table: { id: play.id, edited: edited ? now : (profile.table?.edited ?? now), state },
+  }
+}
+
+// A clock tick on an idle device must not replace a newer move on another one.
+export function merge(a: Profile, b: Profile): Profile {
+  const plays = { ...a.plays }
+  for (const [id, play] of Object.entries(b.plays)) {
+    const other = plays[id]
+    plays[id] = {
+      ...play,
+      elapsed: Math.max(play.elapsed, other?.elapsed ?? 0),
+      finished: other?.finished ?? play.finished,
+    }
+  }
+  const left = a.table,
+    right = b.table
+  const table =
+    !left ||
+    (right &&
+      (right.edited > left.edited ||
+        (right.edited === left.edited && right.state.session.elapsed > left.state.session.elapsed)))
+      ? right
+      : left
+  return { version: 1, plays, table }
+}
+
+export function readProfile(data: unknown): Profile {
+  if (data == null) return empty()
+  const profile = data as Profile
+  if (profile.version !== 1 || !profile.plays) throw Error('Unsupported save format')
+  const { table, plays } = profile
+  for (const [id, play] of Object.entries(plays)) {
+    if (
+      play.id !== id ||
+      !Object.hasOwn(sizes, play.size) ||
+      typeof play.src !== 'string' ||
+      !Number.isFinite(play.elapsed) ||
+      play.elapsed < 0 ||
+      (play.finished != null && !Number.isFinite(play.finished))
+    )
+      throw Error('Invalid play record')
+  }
+  if (table) {
+    const { order, camera, session, puzzle } = table.state
+    const size = plays[table.id]?.size
+    if (
+      !size ||
+      order.length !== size ||
+      new Set(order).size !== size ||
+      order.some((id) => !Number.isInteger(id) || id < 0 || id >= size) ||
+      ![camera.x, camera.y, camera.zoom, session.elapsed, table.edited].every(Number.isFinite) ||
+      camera.zoom <= 0 ||
+      session.elapsed < 0 ||
+      !Array.isArray(puzzle.trays) ||
+      puzzle.trays.some((n) => typeof n !== 'string')
+    )
+      throw Error('Invalid table state')
+  }
+  return profile
+}
+
+export function progress(profile: Profile) {
+  const plays = Object.values(profile.plays)
+  const completed = plays.filter((p) => p.finished !== undefined)
+  const pictures = [...new Set(completed.map((p) => p.src))]
+  const nextSize = Object.keys(sizes)
+    .map(Number)
+    .find((n) => !completed.some((p) => p.size === n))
+  const times = new Map<string, RecordOfPlay>()
+  for (const play of completed) {
+    const key = [play.src, play.size, play.hard, play.mode].join('|')
+    if ((times.get(key)?.finished ?? Infinity) > play.finished!) times.set(key, play)
+  }
+  return {
+    completed,
+    pictures,
+    nextSize,
+    best: [...times.values()],
+    seconds: Math.floor(plays.reduce((sum, p) => sum + p.elapsed, 0) / 1000),
+  }
+}

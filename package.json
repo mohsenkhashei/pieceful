@@ -7,13 +7,18 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "emulators": "npx --yes firebase-tools@14.27.0 emulators:start --project demo-pieceful --only auth,database"
   },
   "dependencies": {
+    "@firebase/app": "0.16.2",
+    "@firebase/auth": "1.13.6",
+    "@firebase/database": "1.1.5",
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
     "gsap": "^3.15.1",
+    "idb-keyval": "^6.3.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "pixi.js": "^8.24.0",

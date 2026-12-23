@@ -102,6 +102,8 @@ export function turnAround(group: Group, pivot: Point, turns: number) {
   group.turn = (group.turn + turns + 4) % 4
 }
 
+export type PuzzleState = { fixed: number[]; groups: Group[]; trays: string[] }
+
 export class Puzzle {
   fixed: Group = { ids: [], x: 0, y: 0, turn: 0 }
   readonly groups: Group[]
@@ -124,6 +126,41 @@ export class Puzzle {
       }
       return group
     })
+  }
+
+  snapshot(): PuzzleState {
+    return {
+      fixed: [...this.fixed.ids],
+      groups: [...new Set(this.groups)]
+        .filter((g) => g !== this.fixed)
+        .map((g) => ({ ...g, ids: [...g.ids] })),
+      trays: [...this.trays],
+    }
+  }
+
+  restore(state: PuzzleState) {
+    const { fixed, groups, trays } = structuredClone(state)
+    const ids = [...fixed, ...groups.flatMap((g) => g.ids)]
+    if (
+      ids.length !== this.groups.length ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !Number.isInteger(id) || id < 0 || id >= ids.length) ||
+      groups.some(
+        (g) =>
+          !g.ids.length ||
+          !Number.isFinite(g.x) ||
+          !Number.isFinite(g.y) ||
+          ![0, 1, 2, 3].includes(g.turn) ||
+          (g.tray && !trays.includes(g.tray)),
+      )
+    ) {
+      throw new Error('Invalid saved piece layout')
+    }
+    this.trays = trays
+    this.fixed.ids = fixed
+    for (const group of [this.fixed, ...groups]) {
+      for (const id of group.ids) this.groups[id] = group
+    }
   }
 
   lift(id: number, separate = false) {

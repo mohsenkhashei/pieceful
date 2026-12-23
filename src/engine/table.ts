@@ -2,7 +2,7 @@ import { Application, Container, Sprite } from 'pixi.js'
 import gsap from 'gsap'
 import { bake, board, footprint } from './atlas'
 import { celebrate } from './finish'
-import type { Session, Result } from './session'
+import type { Session, Result, SessionState } from './session'
 import { fit, scatter } from './layout'
 import {
   cut,
@@ -15,11 +15,24 @@ import {
   type Point,
   type Group,
   type Size,
+  type PuzzleState,
 } from './puzzle'
 
 import { createRack, type TrayState } from './trays'
 
+export type TableState = {
+  puzzle: PuzzleState
+  order: number[]
+  camera: Point & { zoom: number }
+  active?: string
+  page: number
+  outline: boolean
+  session: SessionState
+}
+
 type Options = {
+  saved?: TableState
+  onSave: (state: TableState, edited: boolean, closing: boolean) => void
   picture: { src: string; title: string }
   session: Session
   hard: boolean
@@ -60,23 +73,15 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   host.append(canvas)
   const { size, seed, onZoom, onPlaced } = options
   const layout = cut(size, seed)
-  const { session } = options
-  let started = false
+  const { session, saved } = options
+  let started = !!saved?.session.elapsed
   let clearFinish: (() => void) | undefined
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (!started || clearFinish) return
-      if (document.hidden) session.pause(performance.now())
-      else session.resume(performance.now())
-    },
-    { signal },
-  )
   const puzzle = new Puzzle(
     layout,
-    scatter(layout, seed ^ 751, host.clientWidth, host.clientHeight),
-    options.hard ? seed ^ 204 : undefined,
+    saved ? layout.pieces : scatter(layout, seed ^ 751, host.clientWidth, host.clientHeight),
+    options.hard && !saved ? seed ^ 204 : undefined,
   )
+  if (saved) puzzle.restore(saved.puzzle)
   const { w, h, pieces } = layout
   const atlas = bake(layout, image)
   const frame = stage.addChild(new Sprite(board()))
@@ -103,7 +108,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   const carry = app.stage.addChild(new Container())
   let base = fit(host.clientWidth, host.clientHeight),
     centerY = host.clientHeight / 2
-  const camera = { x: WIDTH / 2, y: HEIGHT / 2, zoom: 1 }
+  const camera = saved ? { ...saved.camera } : { x: WIDTH / 2, y: HEIGHT / 2, zoom: 1 }
   let raf = 0
   let focus: Point | undefined
   let lastFrame = 0
@@ -122,6 +127,11 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       onZoom(Math.round(z * 100))
       if (z === zoomTarget) focus = undefined
       else invalidate()
+    }
+    if (previous.x !== camera.x || previous.y !== camera.y || previous.zoom !== camera.zoom) {
+      Object.assign(previous, camera)
+      clearTimeout(settled)
+      settled = window.setTimeout(() => save(), 180)
     }
     const scale = base * camera.zoom
     stage.scale.set(scale)
@@ -206,6 +216,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       puzzle.trays.push(name)
     }
     rack.show(name)
+    save()
     invalidate()
   }
   let held: Group | undefined
@@ -307,10 +318,12 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
         const result = session.finish(size, performance.now())
         rack.show()
         reset()
+        save()
         clearFinish = celebrate(stage, image, motion, invalidate, () => options.onFinish(result))
         return
       }
     }
+    save()
     if (target !== moving && motion) {
       const glow = stage.addChild(new Container())
       glow.blendMode = 'add'
@@ -331,7 +344,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     }
   }
 
-  let zoomTarget = 1
+  let zoomTarget = camera.zoom
   function stop() {
     focus = undefined
     gsap.killTweensOf(camera)
@@ -561,6 +574,50 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     },
     { passive: false, signal },
   )
+  const previous = { ...camera }
+  let settled: number | undefined
+  function save(edited = true, closing = false) {
+    if (signal.aborted) return
+    if (settled !== undefined) edited = true
+    clearTimeout(settled)
+    settled = undefined
+    // Layer order preserves overlapping piles as well as the order inside trays.
+    const order = [fixed, loose, rack.storage, picked].flatMap((layer) =>
+      layer.children.map((s) => Number(s.label)),
+    )
+    options.onSave(
+      {
+        puzzle: puzzle.snapshot(),
+        order,
+        // GSAP attaches a non-serializable cache to animated objects.
+        camera: { x: camera.x, y: camera.y, zoom: camera.zoom },
+        active: rack.active,
+        page: rack.page,
+        outline: outline.visible,
+        session: session.snapshot(performance.now()),
+      },
+      edited,
+      closing,
+    )
+  }
+  function activePlay() {
+    return started && puzzle.fixed.ids.length !== size
+  }
+  function suspend() {
+    session.pause(performance.now())
+    save(!!held, true)
+  }
+  function resume() {
+    if (activePlay() && !document.hidden) session.resume(performance.now())
+  }
+  document.addEventListener('visibilitychange', () => (document.hidden ? suspend() : resume()), {
+    signal,
+  })
+  window.addEventListener('pagehide', suspend, { signal })
+  window.addEventListener('pageshow', resume, { signal })
+  const heartbeat = window.setInterval(() => {
+    if (activePlay() && !document.hidden && !held && !pointers.size && !settled) save(false)
+  }, 5000)
   const observer = new ResizeObserver(() => {
     if (host.clientWidth === app.screen.width && host.clientHeight === app.screen.height) return
     app.renderer.resize(host.clientWidth, host.clientHeight)
@@ -572,6 +629,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   signal.addEventListener(
     'abort',
     () => {
+      clearTimeout(settled)
+      clearInterval(heartbeat)
       observer.disconnect()
       clearFinish?.()
       gsap.killTweensOf([camera, lift, ...stage.children])
@@ -585,19 +644,29 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     },
     { once: true },
   )
-  for (const { id } of pieces) place(id)
-  rack.show()
+  for (const id of saved?.order ?? pieces.map((p) => p.id)) place(id)
+  rack.show(saved?.active, saved?.page)
+  outline.visible = saved?.outline ?? true
+  onPlaced(puzzle.fixed.ids.length)
+  onZoom(Math.round(camera.zoom * 100))
+  if (puzzle.fixed.ids.length === size) {
+    clearFinish = celebrate(stage, image, false, invalidate, () => {})
+  } else resume()
   draw()
+  if (!saved) save()
   return {
+    save,
     zoom,
     reset,
     tray,
     flip(by: number) {
       rack.flip(by)
+      save()
       invalidate()
     },
     outlines(visible: boolean) {
       outline.visible = visible
+      save()
       invalidate()
     },
   }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
+  BookOpen,
   Waves,
   CloudRain,
   Trees,
@@ -30,20 +31,121 @@ import { createSound } from '../atmosphere/sound'
 import { Session, timeLabel, type Result } from '../engine/session'
 import { Gallery, Setup, Credit, ChallengeStats, type GameOptions, type Picture } from './Gallery'
 import { EDGES } from '../engine/puzzle'
-import type { start } from '../engine/table'
+import type { TableState, start } from '../engine/table'
 
 import type { TrayState } from '../engine/trays'
 
-type Panel = 'help' | 'setup' | 'trays' | 'peek' | 'settings' | 'finish'
-export default function Game() {
-  const [scene, setScene] = useState<Scene>('sea')
+import pictures from './gallery.json'
+import { configured, Library } from '../saves/library'
+import { Progress } from './Progress'
+
+type Panel = 'progress' | 'help' | 'setup' | 'trays' | 'peek' | 'settings' | 'finish'
+type GameState = GameOptions & { id: string; seed: number; session: Session; saved?: TableState }
+
+function restore(library: Library): GameState | undefined {
+  const { table, plays } = library.profile
+  if (!table) return
+  const { id, src, size, mode, hard, seed } = plays[table.id]
+  const picture = pictures.find((pic) => pic.src === src)
+  if (!picture) return
+  return {
+    picture,
+    id,
+    seed,
+    size,
+    mode,
+    hard,
+    saved: table.state,
+    session: new Session(table.state.session),
+  }
+}
+
+export default function Pieceful() {
+  const [library, setLibrary] = useState<Library>()
+  useEffect(() => {
+    let current: Library | undefined
+    let stopped = false
+    let unsubscribe: (() => void) | undefined
+    async function open(next: Library) {
+      if (stopped) return
+      const copyGuest = !!next.user && current?.user === null
+      current?.stop()
+      current = next
+      setLibrary(undefined)
+      await next.open(copyGuest)
+      if (!stopped && current === next) setLibrary(next)
+    }
+    if (configured) {
+      import('../saves/cloud')
+        .then((cloud) => {
+          if (!stopped) unsubscribe = cloud.watch((user) => void open(new Library(user, cloud)))
+        })
+        .catch(() => open(new Library(null)))
+    } else void open(new Library(null))
+    return () => {
+      stopped = true
+      unsubscribe?.()
+      current?.stop()
+    }
+  }, [])
+  if (!library)
+    return (
+      <main>
+        <div className="notice pill" role="status">
+          Opening your table…
+        </div>
+      </main>
+    )
+  return <Game key={library.user?.uid ?? 'guest'} library={library} />
+}
+
+function Game({ library }: { library: Library }) {
+  const [game, setGame] = useState<GameState | undefined>(() => restore(library))
+  const [saveStatus, setSaveStatus] = useState(library.status)
+  useEffect(() => {
+    library.notify = () => setSaveStatus(library.status)
+    const reconnect = () => void library.flush()
+    window.addEventListener('online', reconnect)
+    return () => {
+      library.notify = () => {}
+      window.removeEventListener('online', reconnect)
+    }
+  }, [library])
+  const [preferences] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('pieceful:room') ?? 'null')
+      if (saved && Object.hasOwn(scenes, saved.scene))
+        return {
+          scene: saved.scene as Scene,
+          ambient: saved.ambient === true,
+          effects: saved.effects !== false,
+        }
+    } catch {
+      /* Device storage is optional. */
+    }
+    return { scene: 'sea' as Scene, ambient: false, effects: true }
+  })
+  const [scene, setScene] = useState(preferences.scene)
   const SceneIcon = { sea: Waves, rain: CloudRain, forest: Trees, city: MoonStar }[scene]
-  const [ambient, setAmbient] = useState(false)
-  const [effects, setEffects] = useState(true)
-  const [result, setResult] = useState<Result>()
+  const [ambient, setAmbient] = useState(preferences.ambient)
+  const [effects, setEffects] = useState(preferences.effects)
+  useEffect(() => {
+    try {
+      localStorage.setItem('pieceful:room', JSON.stringify({ scene, ambient, effects }))
+    } catch {
+      /* Keep playing without preferences. */
+    }
+  }, [scene, ambient, effects])
+  const [result, setResult] = useState<Result | undefined>(() =>
+    game && game.saved?.puzzle.fixed.length === game.size
+      ? game.session.finish(game.size, performance.now())
+      : undefined,
+  )
   const sound = useRef<ReturnType<typeof createSound> | null>(null)
   useEffect(() => {
     const audio = createSound()
+    if (!preferences.effects) audio.enableEffects(false)
+    if (preferences.ambient) audio.ambient(preferences.scene, true)
     sound.current = audio
     document.addEventListener('visibilitychange', audio.visibility)
     return () => {
@@ -51,13 +153,13 @@ export default function Game() {
       audio.close()
       sound.current = null
     }
-  }, [])
+  }, [preferences])
   const host = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const [trays, setTrays] = useState<TrayState>({ names: [], page: 0, pages: 1 })
   const [name, setName] = useState('')
-  const [outline, setOutline] = useState(true)
+  const [outline, setOutline] = useState(game?.saved?.outline ?? true)
   const active = trays.names.find((t) => t.name === trays.active)
   const duplicate = [EDGES, ...trays.names.map((t) => t.name)].some(
     (n) => n.toLowerCase() === name.trim().toLowerCase(),
@@ -70,9 +172,8 @@ export default function Game() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [zoom, setZoom] = useState(100)
   const [placed, setPlaced] = useState(0)
-  const [game, setGame] = useState<GameOptions & { seed: number; session: Session }>()
   const [selected, setSelected] = useState<Picture>()
-  const [browsing, setBrowsing] = useState(true)
+  const [browsing, setBrowsing] = useState(!game)
   const challenge = game?.mode === 'Challenge'
   useEffect(() => {
     const controller = new AbortController()
@@ -87,13 +188,21 @@ export default function Game() {
     if (!game) return
     const controller = new AbortController()
     const signal = controller.signal
-    async function init(options: NonNullable<typeof game>) {
+    async function init(options: GameState) {
+      const { id, seed, picture, hard, mode, size } = options
       const engine = await import('../engine/table')
       if (signal.aborted) return
       const instance = await engine.start(
         host.current!,
         {
           ...options,
+          onSave: (snapshot, edited, closing) =>
+            library.save(
+              { id, seed, src: picture.src, hard, mode, size },
+              snapshot,
+              edited,
+              closing,
+            ),
           onSnap: (finished) => {
             sound.current?.snap(finished)
           },
@@ -125,11 +234,14 @@ export default function Game() {
       controller.abort()
       table.current = undefined
     }
-  }, [game])
+  }, [game, library])
 
   function show(which: Panel, picture?: Picture) {
-    if (challenge && game && placed < game.size && (which === 'peek' || picture === game.picture))
+    if (challenge && game && placed < game.size && (which === 'peek' || picture === game.picture)) {
       game.session.peek()
+      table.current?.save()
+    }
+    if (which === 'progress') table.current?.save(false)
     setSelected(picture)
     setPanel(which)
     setName('')
@@ -155,8 +267,10 @@ export default function Game() {
     setResult(undefined)
     setTrays({ names: [], page: 0, pages: 1 })
     setOutline(true)
+    table.current?.save(false)
     setGame({
       ...options,
+      id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
       session: new Session(),
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
     })
@@ -169,6 +283,15 @@ export default function Game() {
         Pieceful
       </h1>
       <div className="tools">
+        <button
+          className="pill progressButton"
+          title="My progress and account"
+          aria-label="My progress"
+          onClick={() => show('progress')}
+        >
+          <BookOpen />
+          <span>My progress</span>
+        </button>
         <button
           className="pill sceneButton"
           aria-label="Scenes and sound"
@@ -200,6 +323,11 @@ export default function Game() {
           </button>
         )}
       </div>
+      {saveStatus === 'Saving unavailable' && (
+        <div className="saveWarning pill" role="alert">
+          Can’t save on this device
+        </div>
+      )}
       {browsing && (
         <Gallery
           resume={game ? () => setBrowsing(false) : undefined}
@@ -221,7 +349,7 @@ export default function Game() {
           {status === 'error' && (
             <div className="notice pill" role="alert">
               Couldn’t load the table. Check WebGL and reload.{' '}
-              <button onClick={() => restart(game)}>Retry</button>
+              <button onClick={() => location.reload()}>Retry</button>
             </div>
           )}
           {challenge && (
@@ -349,7 +477,9 @@ export default function Game() {
       <dialog
         ref={dialog}
         aria-labelledby="title"
-        className={panel === 'peek' && game ? 'picture peek' : panel}
+        className={
+          panel === 'progress' ? 'journal' : panel === 'peek' && game ? 'picture peek' : panel
+        }
         onClose={() => {
           clearTimeout(timer.current)
           setSelected(undefined)
@@ -362,7 +492,9 @@ export default function Game() {
           <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
             <X />
           </button>
-          {panel === 'setup' && selected ? (
+          {panel === 'progress' ? (
+            <Progress library={library} />
+          ) : panel === 'setup' && selected ? (
             <Setup
               key={selected.src}
               picture={selected}
@@ -544,7 +676,10 @@ export default function Game() {
                   Show piece outlines
                 </label>
               )}
-              <p className="hint">This build doesn’t save progress yet.</p>
+              <p className="hint">
+                Your current table saves automatically. Open My progress to see your collection and
+                account.
+              </p>
             </>
           )}
         </article>

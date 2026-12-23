@@ -1,0 +1,85 @@
+import { it, expect } from 'vitest'
+import { Puzzle, cut, turnAround } from '../src/engine/puzzle'
+import { Session } from '../src/engine/session'
+import { checkpoint, empty, merge, progress, readProfile, type Play } from '../src/saves/profile'
+import type { TableState } from '../src/engine/table'
+
+function sample() {
+  const layout = cut(50, 42)
+  const puzzle = new Puzzle(
+    layout,
+    layout.pieces.map(() => ({ x: 400, y: 100 })),
+  )
+  puzzle.drop(puzzle.groups[0])
+  Object.assign(puzzle.groups[49], { x: 0, y: 0 })
+  puzzle.drop(puzzle.groups[49])
+  puzzle.trays.push('Sky')
+  puzzle.groups[18].tray = 'Sky'
+  turnAround(puzzle.groups[18], { x: 0, y: 0 }, 1)
+  const session = new Session()
+  session.resume(100)
+  session.move(1)
+  session.peek()
+  const state: TableState = {
+    session: session.snapshot(3550),
+    puzzle: puzzle.snapshot(),
+    active: 'Sky',
+    page: 0,
+    camera: { x: -100, y: 66, zoom: 3 },
+    outline: false,
+    order: layout.pieces.map((p) => p.id).reverse(),
+  }
+  const play: Play = {
+    id: 'one',
+    size: 50,
+    src: '/coast.webp',
+    seed: 42,
+    hard: true,
+    mode: 'Challenge',
+  }
+  return { play, state, layout }
+}
+
+it('round trips shared groups, fixed pieces, tray rotations, table order and active time', () => {
+  const { play, state, layout } = sample()
+  const profile = readProfile(
+    JSON.parse(JSON.stringify(checkpoint(empty(), play, state, true, 100))),
+  )
+  const saved = profile.table!.state
+  const puzzle = new Puzzle(layout, layout.pieces)
+  puzzle.restore(saved.puzzle)
+  expect(puzzle.groups[0]).toBe(puzzle.groups[1])
+  expect(puzzle.groups[49]).toBe(puzzle.fixed)
+  expect(puzzle.groups[18]).toMatchObject({ tray: 'Sky', turn: 1 })
+  expect(saved).toEqual(state)
+  const resumed = new Session(saved.session)
+  expect(resumed.seconds(999999)).toBe(3)
+  resumed.resume(10000)
+  expect(resumed.finish(50, 11550)).toMatchObject({ seconds: 5, noPeek: 0, moves: 1 })
+  saved.puzzle.fixed.push(1)
+  expect(() => puzzle.restore(saved.puzzle)).toThrow()
+  saved.order[2] = saved.order[0]
+  expect(() => readProfile(profile)).toThrow()
+})
+
+it('retains finishes across devices, ignores clock-only writes and counts a solved cut once', () => {
+  const { play, state } = sample()
+  const first = checkpoint(empty(), play, state, true, 100)
+  const other = checkpoint(empty(), { ...play, id: 'two' }, state, true, 200)
+  const idle = checkpoint(first, play, state, false, 300)
+  expect(merge(other, idle).table?.id).toBe('two')
+  const solved = { ...state, puzzle: { ...state.puzzle, groups: [], fixed: state.order } }
+  const finish = checkpoint(first, play, solved, true, 110)
+  const again = checkpoint(
+    finish,
+    play,
+    { ...solved, session: { ...state.session, elapsed: 6000 } },
+    true,
+    120,
+  )
+  const stats = progress(merge(other, again))
+  expect(stats.completed).toHaveLength(1)
+  expect(stats.best[0].finished).toBe(3450)
+  expect(stats.seconds).toBe(9)
+  expect(stats.nextSize).toBe(100)
+})

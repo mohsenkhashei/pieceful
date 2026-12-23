@@ -9,6 +9,15 @@ export type Result = {
   score: number
 }
 
+export type SessionState = {
+  elapsed: number
+  moves: number
+  peak: number
+  streak: number
+  bestStreak: number
+  peeked: boolean
+}
+
 export class Session {
   private start?: number
   private elapsed = 0
@@ -18,6 +27,29 @@ export class Session {
   private bestStreak = 0
   private peeked = false
 
+  constructor(state?: SessionState) {
+    if (state) {
+      this.elapsed = state.elapsed
+      this.moves = state.moves
+      this.peak = state.peak
+      this.streak = state.streak
+      this.bestStreak = state.bestStreak
+      this.peeked = state.peeked
+    }
+  }
+  snapshot(now: number): SessionState {
+    return {
+      elapsed: this.milliseconds(now),
+      moves: this.moves,
+      peak: this.peak,
+      streak: this.streak,
+      bestStreak: this.bestStreak,
+      peeked: this.peeked,
+    }
+  }
+  private milliseconds(now: number) {
+    return this.elapsed + (now - (this.start ?? now))
+  }
   resume(now: number) {
     this.start ??= now
   }
@@ -26,7 +58,7 @@ export class Session {
     this.start = undefined
   }
   seconds(now: number) {
-    return Math.floor((this.elapsed + (now - (this.start ?? now))) / 1000)
+    return Math.floor(this.milliseconds(now) / 1000)
   }
   peek() {
     this.peeked = true
