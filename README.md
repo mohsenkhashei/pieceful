@@ -1,6 +1,6 @@
 # Pieceful
 
-Milestone 7 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 36 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
+Pieceful is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 44 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
 
 ## Run locally
 
@@ -37,10 +37,13 @@ The six car photos come from [Unsplash](https://unsplash.com/license). The other
 
 To add a photo, crop it to 3∶2, export a 1536 × 1024 WebP and a matching 480 × 320 thumbnail in `public/gallery/`, then copy a photo entry in `src/app/gallery.json`. Set a unique title and file paths, an existing category, photographer, source URL, license name and license URL. Use a unique lowercase filename with letters, digits and hyphens. Nature photos include a `detail` rating of Easy, Medium or Hard, independent of piece rotation. Keep them in increasing order of visual complexity. Move retired pictures to [archive.json](src/app/archive.json) and keep their files so earlier saves and collections still open. Rebuild and run the gallery test. Only the selected puzzle needs the full image during normal play.
 
+The Racing collection includes eight hand-picked 2026 Formula 1, MotoGP, endurance and rally photos. The date and series appear in setup. The four new panoramas are also from 2026. [Scene credits](src/atmosphere/credits.json) list the source, creator, capture date and license. Scene photos are cropped for panoramic display and retain their respective licenses.
+
 ## Table controls
 
 Drag matching neighbours together, then move the group onto the matching outlines. Drag the table to pan. Pinch, scroll or double-tap to zoom.
 
+- **Focus mode** or F expands the puzzle and hides the window, clock and controls. Use Esc or the top-right X to return. Active trays remain usable. The Challenge timer keeps running.
 - Overlap pieces to build a pile. Pick up the top piece first.
 - **Trays** opens a list of named trays. Create one and drag pieces or groups into the green strip. Drag them out to use them. Closing a tray keeps its contents.
 - **Edges** collects unplaced border pieces, including any groups attached to them. Use the arrows to page through a tray.
@@ -59,7 +62,7 @@ Use a trusted local development origin for physical phone tests. The Firebase de
 
 ## Atmosphere and completion
 
-Open **Scenes and sound** at the top right to switch between Seaside, Rainfall, Forest and City lights. The locally bundled panoramas have animated overlays. The system reduced-motion setting disables the moving layers, shine, animated drops and dialog transitions. During normal play the lower controls soften after five seconds and dim while a piece is held. Web Audio generates the ambience, fit click and finish chime locally. Ambient sound starts off and effects start on. A fit also gives a short vibration on supported devices.
+Open **Scenes and sound** at the top right to switch between Seaside, Rainfall, Forest, City lights, Spring walk, Alpine snow, Aurora and Night bloom. The locally bundled panoramas have animated overlays. The system reduced-motion setting disables the moving layers, shine, animated drops and dialog transitions. During normal play the lower controls soften after five seconds and dim while a piece is held. Web Audio generates the ambience, fit click and finish chime locally. Ambient sound starts off and effects start on. A fit also gives a short vibration on supported devices.
 
 After the final snap, the picture settles and the results open. **View puzzle** returns to the table and **Complete!** reopens the results.
 
@@ -95,7 +98,21 @@ The Playwright suite needs Google Chrome with WebGL 2 and hardware acceleration.
 
 Each benchmark drives continuous pointer or wheel events, warms up for half a second, then samples five seconds of animation frames with WebGL draw submissions. The console shows FPS, 95th percentile frame interval and intervals over 25 ms. The regression check requires over 55 FPS on the test machine. The goal is 60 FPS. Both viewport sizes use the host GPU. Physical Android performance requires separate device testing.
 
-## Serve a production build
+## Verified play and visits
+
+The Worker build uses D1. The existing private Site requires ChatGPT sign-in. Standalone Cloudflare hosting checks a Cloudflare Access token and the owner email. Guests on guest-enabled builds may start three different pictures, then replay those pictures at any size. The server enforces this per guest cookie. Clearing cookies creates a new guest. Development without the Worker uses a browser-only limit.
+
+**My progress → Moves** shows drops, rotations, edge collection and peeks for each session. Camera and pointer movements are excluded. IndexedDB queues moves during disconnections. The server assigns a game ID and seed, replays numbered moves and stores the first completion separately from the local save. Browser-only games from earlier builds stay local. Server times include breaks. Rapid sequences, repeated exact placements and implausibly fast finishes are flagged for review and excluded from verified scores. An automated player can imitate human play. Flags are signals for review.
+
+**My progress → Visitors** is owner-only. It shows 30-day totals and up to 100 recent visits. Active time excludes hidden tabs and pauses after a minute without input. The report uses a player number, country when supplied, browser family, platform, device category, language and referral hostname. It omits raw IPs, raw user agents, email addresses and full referrer URLs. Global Privacy Control and Do Not Track suppress reporting. Older visits are removed on the next tracked visit. Player, game and move records are separate from visit retention.
+
+## Cloudflare Workers Builds
+
+Use the free plan with a D1 database named `pieceful`. Connect the GitHub repository to the `pieceful` Worker. Set the production branch to `develop`, disable preview branches, select Node 22.19 or newer, and set `D1_DATABASE_ID` as a build variable. Use `npm run ci` as the build command and `npm run deploy:cloudflare` as the deploy command. The build runs the tests, exports the UI and bundles the Worker. The deploy command checks the branch, applies D1 migrations, then publishes. Use a build token scoped to this account with Workers Scripts and D1 edit permissions.
+
+Protect the Worker using Cloudflare Access with an owner-only policy. Set runtime secrets `ACCESS_TEAM` (team slug), `ACCESS_AUD` (application audience) and `OWNER_EMAIL`. The Worker denies requests without matching authorization. Keep the worker and database on free plans. Quota exhaustion can interrupt play or delay synchronization. The managed Site uses a separate D1 database, identity provider and release process.
+
+## Serve a local or Firebase build
 
 ```sh
 npm run build

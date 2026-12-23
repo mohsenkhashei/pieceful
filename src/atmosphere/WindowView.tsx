@@ -1,7 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { random } from '../engine/puzzle'
 
-export const scenes = { sea: 'Seaside', rain: 'Rainfall', forest: 'Forest', city: 'City lights' }
+export const scenes = {
+  sea: 'Seaside',
+  rain: 'Rainfall',
+  forest: 'Forest',
+  city: 'City lights',
+  blossom: 'Spring walk',
+  snow: 'Alpine snow',
+  aurora: 'Aurora',
+  dusk: 'Night bloom',
+}
 export type Scene = keyof typeof scenes
 
 export function WindowView({ scene }: { scene: Scene }) {
@@ -69,17 +78,81 @@ export function WindowView({ scene }: { scene: Scene }) {
           )
           ctx.fill()
         }
-      } else if (scene === 'forest') {
-        for (const { x, y, depth: d, phase } of motes.slice(0, 65)) {
+      } else if (scene === 'aurora') {
+        // Keep the light curtains above the Narvik shoreline.
+        ctx.globalCompositeOperation = 'screen'
+        for (let i = 0; i < 120; i++) {
+          const u = i / 120
+          const sway = Math.sin(u * 9 + t * 0.38)
+          const edge = top + h * (0.27 + sway * 0.062 + 0.018 * Math.sin(u * 32 - t * 0.42))
+          const ribbon = ctx.createLinearGradient(0, top, 0, edge)
+          ribbon.addColorStop(0, '#675aff00')
+          ribbon.addColorStop(0.65, '#20eca855')
+          ribbon.addColorStop(1, '#2cffb400')
+          ctx.fillStyle = ribbon
+          ctx.globalAlpha = (0.52 + 0.4 * Math.cos(u * 17 + t * 0.6)) * (0.85 + 0.15 * Math.sin(i))
+          ctx.fillRect(left + u * w, top, w / 120 + 0.3, edge - top)
+        }
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = 'source-over'
+      } else if (scene === 'dusk') {
+        for (const { x, y, depth: d, phase } of motes) {
+          const pulse = Math.sin(t * (0.55 + d) + phase)
+          if (d > 0.86) {
+            const u = x * width + 12 * Math.sin(t * 0.62 + phase)
+            const v = height * (0.28 + y * 0.56) + pulse * 8
+            const glow = ctx.createRadialGradient(u, v, 0, u, v, 5)
+            glow.addColorStop(0, '#ffffbe')
+            glow.addColorStop(0.3, '#ffd66788')
+            glow.addColorStop(1, '#ffab3400')
+            ctx.fillStyle = glow
+            ctx.globalAlpha = Math.max(0, pulse)
+            ctx.fillRect(u - 5, v - 5, 10, 10)
+            ctx.globalAlpha = 1
+          } else {
+            ctx.fillStyle = 'rgba(255,188,231,' + (0.13 + pulse * 0.13) + ')'
+            ctx.fillRect(
+              left + w * (0.54 + (x - 0.5) * y * 0.68),
+              top + h * (0.51 + y * 0.48),
+              2 + d * 10,
+              0.9,
+            )
+          }
+        }
+      } else if (scene === 'snow') {
+        for (const { x, y, depth: d, phase } of motes) {
+          const v = (y + t * (0.04 + d * 0.14)) % 1
+          const u = (x + t * d * 0.02) % 1
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.62 * d) + ')'
+          ctx.beginPath()
+          ctx.arc(
+            u * (width + 24) - 12 + 8 * Math.sin(phase + t),
+            v * (height + 8) - 4,
+            0.5 + d * d * 1.9,
+            0,
+            Math.PI * 2,
+          )
+          ctx.fill()
+        }
+      } else if (scene === 'forest' || scene === 'blossom') {
+        const petals = scene === 'blossom'
+        for (let i = 0; i < (petals ? 90 : 65); i++) {
+          const { x, y, depth: d, phase } = motes[i]
           const gust = t + phase
           const u = ((x + (t + 0.55 * Math.sin(t * 0.9)) * d * 0.06) % 1) * (width + 60) - 30
           const v = ((y + t * d * 0.078) % 1) * (height + 50) - 25 + 12 * Math.sin(gust)
-          ctx.fillStyle = d > 0.72 ? '#708022ba' : '#ffeda190'
+          ctx.fillStyle = petals
+            ? d > 0.65
+              ? '#ffd1e5ef'
+              : '#fff0f5c0'
+            : d > 0.72
+              ? '#708022ba'
+              : '#ffeda190'
           ctx.beginPath()
           ctx.ellipse(
             u,
             v,
-            d > 0.72 ? 6 * d : 1.7,
+            petals ? 1.4 + 3 * d : d > 0.72 ? 6 * d : 1.7,
             0.6 + d * 1.3,
             Math.sin(gust * 1.3) + 0.3,
             0,

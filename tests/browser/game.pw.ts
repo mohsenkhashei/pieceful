@@ -267,7 +267,16 @@ test('change the moving view and mute ambience independently of effects', async 
   await effects.click()
   await ambient.click()
   await expect.poll(level).toBeGreaterThan(0.005)
-  for (const name of ['Rainfall', 'Forest', 'City lights', 'Seaside']) {
+  for (const name of [
+    'Rainfall',
+    'Forest',
+    'City lights',
+    'Spring walk',
+    'Alpine snow',
+    'Aurora',
+    'Night bloom',
+    'Seaside',
+  ]) {
     await page.getByRole('button', { name, exact: true }).click()
     await page.keyboard.press('Escape')
     const view = page.locator('.window canvas')

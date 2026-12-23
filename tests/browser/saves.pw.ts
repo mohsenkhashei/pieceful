@@ -249,3 +249,30 @@ test('a pinch starting on a Hard piece keeps it in the tray and zoom survives ro
   await expect(page.locator('output')).toHaveText('200%')
   await page.close()
 })
+
+test('emulator enforces per-size score bounds and profile ownership', async ({ request }) => {
+  test.skip(process.env.NEXT_PUBLIC_FIREBASE_EMULATORS !== '1', 'Requires local emulators')
+  const signup = await request.post(
+    'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-pieceful',
+    { data: { returnSecureToken: true } },
+  )
+  expect(signup.ok()).toBe(true)
+  const { localId, idToken } = await signup.json()
+  const base = 'http://127.0.0.1:9000/'
+  const suffix = '.json?ns=demo-pieceful-default-rtdb&auth=' + idToken
+  try {
+    expect((await request.get(base + 'players/other-test-player' + suffix)).status()).toBe(401)
+    for (const size of [50, 100, 200, 500, 1000]) {
+      const path = base + 'boards/all-coast-' + size + '-easy/' + localId
+      const put = (score: number) => request.put(path + suffix, { data: { ms: 123000, score } })
+      expect((await put(20 * size - 2)).status()).toBe(401)
+      expect((await put(20 * size - 3)).ok()).toBe(true)
+      await request.delete(path + suffix)
+    }
+  } finally {
+    await request.post(
+      'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:delete?key=demo-pieceful',
+      { data: { idToken } },
+    )
+  }
+})

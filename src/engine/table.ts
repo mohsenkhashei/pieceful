@@ -19,8 +19,10 @@ import {
 } from './puzzle'
 
 import { createRack, type TrayState } from './trays'
+import type { Action } from './actions'
 
 export type TableState = {
+  sequence?: number
   puzzle: PuzzleState
   order: number[]
   camera: Point & { zoom: number }
@@ -31,6 +33,8 @@ export type TableState = {
 }
 
 type Options = {
+  pour?: { width: number; height: number }
+  onAction: (sequence: number, action: Action, placed: number) => void
   saved?: TableState
   onSave: (state: TableState, edited: boolean, closing: boolean) => void
   picture: { src: string; title: string }
@@ -79,10 +83,21 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   let clearFinish: (() => void) | undefined
   const puzzle = new Puzzle(
     layout,
-    saved ? layout.pieces : scatter(layout, seed ^ 751, host.clientWidth, host.clientHeight),
+    saved
+      ? layout.pieces
+      : scatter(
+          layout,
+          seed ^ 751,
+          options.pour?.width ?? host.clientWidth,
+          options.pour?.height ?? host.clientHeight,
+        ),
     options.hard && !saved ? seed ^ 204 : undefined,
   )
   if (saved) puzzle.restore(saved.puzzle)
+  let sequence = saved?.sequence ?? 0
+  function record(action: Action) {
+    options.onAction(++sequence, action, puzzle.fixed.ids.length)
+  }
   const { w, h, pieces } = layout
   const atlas = bake(layout, image)
   const frame = stage.addChild(new Sprite(board()))
@@ -107,7 +122,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       app.screen.width,
       app.screen.height,
       state.active ? options.dock.offsetHeight : 0,
-      toolbar.offsetTop - host.offsetTop,
+      toolbar.offsetHeight ? toolbar.offsetTop - host.offsetTop : app.screen.height,
     )
     base = view.base
     centerY = view.centerY
@@ -222,6 +237,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
         ))
     ) {
       puzzle.collectEdges()
+      record({ kind: 'edges' })
       name = EDGES
       // Sort by the pile they came from, never by their answer in the picture.
       const edges = [...new Set(puzzle.groups)].filter((g) => g.tray === EDGES)
@@ -320,7 +336,18 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       if (rack.contains(p)) moving.tray = rack.active
     }
     const target = cancel ? puzzle.groups[pickedId] : puzzle.drop(moving)
-    if (!cancel && (!tap || turns || target !== moving)) session.move(puzzle.fixed.ids.length)
+    if (!cancel && (!tap || turns || target !== moving)) {
+      session.move(puzzle.fixed.ids.length)
+      record({
+        kind: 'drop',
+        piece: pickedId,
+        separate: sourceGroup.ids.length > moving.ids.length,
+        x: moving.x,
+        y: moving.y,
+        turn: moving.turn,
+        tray: !!moving.tray,
+      })
+    }
     for (const id of moving.ids) {
       const sprite = sprites[id]
       const from = { x: sprite.x, y: sprite.y }
@@ -456,7 +483,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     'contextmenu',
     (e) => {
       e.preventDefault()
-      if (!options.hard) return
+      if (!e.isTrusted || !options.hard) return
       if (pointers.size) return
       stop()
       const p = point(e),
@@ -472,7 +499,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.button !== 0 || pointers.size >= 2) return
+      if (!e.isTrusted || e.button !== 0 || pointers.size >= 2) return
       stop()
       canvas.setPointerCapture(e.pointerId)
       const p = point(e)
@@ -647,6 +674,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     )
     options.onSave(
       {
+        sequence,
         puzzle: puzzle.snapshot(),
         order,
         // GSAP attaches a non-serializable cache to animated objects.
@@ -715,6 +743,10 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   if (!saved) save()
   return {
     save,
+    peek() {
+      record({ kind: 'peek' })
+      save()
+    },
     zoom,
     reset,
     tray,

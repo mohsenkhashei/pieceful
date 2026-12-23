@@ -32,12 +32,12 @@ export function scatter(layout: Cut, seed: number, width: number, height: number
   const bar = stacked ? 110 : width <= 1100 || height < 540 ? 230 : 340
   const many = layout.pieces.length === 1000
   const rightSpace = (small ? 80 : 198) + (many ? 23 : 0)
-  const cells = new Map<string, number[][]>()
+  const cells = new Map<number, number[][]>()
   return layout.pieces.map((piece) => {
     let x = 0,
       y = 0,
       best = -1
-    for (let t = 0; t < 100; t++) {
+    for (let t = 0; t < (layout.pieces.length >= 500 ? 12 : 100); t++) {
       const u = margin + pw * 0.6 + rand() * (width - margin * 2 - pw * 1.2)
       const v = margin + ph * 0.6 + rand() * (height - margin * 2 - ph * 1.2)
       const dx = Math.abs(u - width / 2),
@@ -54,7 +54,7 @@ export function scatter(layout: Cut, seed: number, width: number, height: number
       let gap = 2
       for (let i = Math.floor(a) - 1; i <= Math.floor(a) + 1; i++) {
         for (let j = Math.floor(b) - 1; j <= Math.floor(b) + 1; j++) {
-          const points = cells.get(i + ',' + j)
+          const points = cells.get(i * 65536 + j)
           if (points)
             for (const [cx, cy] of points) {
               gap = Math.min(gap, Math.max(Math.abs(cx - a), Math.abs(cy - b)))
@@ -72,7 +72,7 @@ export function scatter(layout: Cut, seed: number, width: number, height: number
       x = margin + pw * 0.6
       y = height / 2
     }
-    const key = Math.floor(x / pw) + ',' + Math.floor(y / ph)
+    const key = Math.floor(x / pw) * 65536 + Math.floor(y / ph)
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key)!.push([x / pw, y / ph])
     return {

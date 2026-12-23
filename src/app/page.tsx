@@ -8,6 +8,11 @@ import {
   CloudRain,
   Trees,
   MoonStar,
+  Snowflake,
+  Flower2,
+  Orbit,
+  Sunset,
+  Focus,
   Volume2,
   Music2,
   Check,
@@ -27,6 +32,7 @@ import {
   Expand,
 } from 'lucide-react'
 import { WindowView, scenes, type Scene } from '../atmosphere/WindowView'
+import sceneCredits from '../atmosphere/credits.json'
 import { createSound } from '../atmosphere/sound'
 import { Session, timeLabel, type Result } from '../engine/session'
 import { Gallery, Setup, Credit, ChallengeStats, type GameOptions, type Picture } from './Gallery'
@@ -40,10 +46,17 @@ import archive from './archive.json'
 import { boardKey, dayNumber } from '../saves/challenge'
 import { Leaderboard } from './Leaderboard'
 import { configured, Library } from '../saves/library'
+import { hosted } from '../saves/journal'
 import { Progress } from './Progress'
 
 type Panel = 'progress' | 'help' | 'setup' | 'trays' | 'peek' | 'settings' | 'finish'
-type GameState = GameOptions & { id: string; seed: number; session: Session; saved?: TableState }
+type GameState = GameOptions & {
+  id: string
+  seed: number
+  pour?: { width: number; height: number }
+  session: Session
+  saved?: TableState
+}
 
 function restore(library: Library): GameState | undefined {
   const { table, plays } = library.profile
@@ -66,6 +79,7 @@ function restore(library: Library): GameState | undefined {
 
 export default function Pieceful() {
   const [library, setLibrary] = useState<Library>()
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     let current: Library | undefined
     let stopped = false
@@ -76,10 +90,15 @@ export default function Pieceful() {
       current?.stop()
       current = next
       setLibrary(undefined)
-      await next.open(copyGuest)
+      try {
+        await next.open(copyGuest)
+      } catch {
+        if (!stopped && current === next) setFailed(true)
+        return
+      }
       if (!stopped && current === next) setLibrary(next)
     }
-    if (configured) {
+    if (configured && !hosted) {
       import('../saves/cloud')
         .then((cloud) => {
           if (!stopped) unsubscribe = cloud.watch((user) => void open(new Library(user, cloud)))
@@ -96,7 +115,11 @@ export default function Pieceful() {
     return (
       <main>
         <div className="notice pill" role="status">
-          Opening your table…
+          {failed ? (
+            <button onClick={() => location.reload()}>Couldn’t open your account. Retry</button>
+          ) : (
+            'Opening your table…'
+          )}
         </div>
       </main>
     )
@@ -105,12 +128,18 @@ export default function Pieceful() {
 
 function Game({ library }: { library: Library }) {
   const [game, setGame] = useState<GameState | undefined>(() => restore(library))
+  const [, refresh] = useState(0)
   const [saveStatus, setSaveStatus] = useState(library.status)
   useEffect(() => {
     library.notify = () => setSaveStatus(library.status)
-    const reconnect = () => void library.flush()
+    library.journal.notify = () => refresh((n) => n + 1)
+    const reconnect = () => {
+      void library.flush()
+      void library.journal.flush()
+    }
     window.addEventListener('online', reconnect)
     return () => {
+      library.journal.notify = () => {}
       library.notify = () => {}
       window.removeEventListener('online', reconnect)
     }
@@ -118,28 +147,42 @@ function Game({ library }: { library: Library }) {
   const [preferences] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('pieceful:room') ?? 'null')
-      if (saved && Object.hasOwn(scenes, saved.scene))
+      if (typeof saved?.scene === 'string' && Object.hasOwn(scenes, saved.scene))
         return {
           scene: saved.scene as Scene,
           ambient: saved.ambient === true,
           effects: saved.effects !== false,
+          focus: saved.focus === true,
         }
     } catch {
       /* Device storage is optional. */
     }
-    return { scene: 'sea' as Scene, ambient: false, effects: true }
+    return { scene: 'sea' as Scene, ambient: false, effects: true, focus: false }
   })
   const [scene, setScene] = useState(preferences.scene)
-  const SceneIcon = { sea: Waves, rain: CloudRain, forest: Trees, city: MoonStar }[scene]
+  const SceneIcon = {
+    sea: Waves,
+    rain: CloudRain,
+    forest: Trees,
+    city: MoonStar,
+    snow: Snowflake,
+    blossom: Flower2,
+    aurora: Orbit,
+    dusk: Sunset,
+  }[scene]
+  const credit = Object.hasOwn(sceneCredits, scene)
+    ? sceneCredits[scene as keyof typeof sceneCredits]
+    : undefined
+  const [focus, setFocus] = useState(preferences.focus)
   const [ambient, setAmbient] = useState(preferences.ambient)
   const [effects, setEffects] = useState(preferences.effects)
   useEffect(() => {
     try {
-      localStorage.setItem('pieceful:room', JSON.stringify({ scene, ambient, effects }))
+      localStorage.setItem('pieceful:room', JSON.stringify({ scene, ambient, effects, focus }))
     } catch {
       /* Keep playing without preferences. */
     }
-  }, [scene, ambient, effects])
+  }, [scene, ambient, effects, focus])
   const [result, setResult] = useState<Result | undefined>(() =>
     game && game.saved?.puzzle.fixed.length === game.size
       ? game.session.finish(game.size, performance.now())
@@ -181,6 +224,18 @@ function Game({ library }: { library: Library }) {
   const [selected, setSelected] = useState<Picture>()
   const [browsing, setBrowsing] = useState(!game)
   const challenge = game?.mode === 'Challenge'
+  const canFocus = !browsing && status === 'ready'
+  const focused = canFocus && focus
+  useEffect(() => {
+    if (!canFocus) return
+    function shortcut(e: KeyboardEvent) {
+      if (dialog.current?.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.key === 'Escape') setFocus(false)
+      if (e.key.toLowerCase() === 'f') setFocus((value) => !value)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [canFocus])
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
@@ -202,6 +257,7 @@ function Game({ library }: { library: Library }) {
         host.current!,
         {
           ...options,
+          onAction: (seq, action, count) => library.journal.append(id, seq, action, count),
           onSave: (snapshot, edited, closing) =>
             library.save(
               { id, seed, src: picture.src, hard, mode, size, daily },
@@ -244,9 +300,9 @@ function Game({ library }: { library: Library }) {
   }, [game, library])
 
   function show(which: Panel, picture?: Picture) {
-    if (challenge && game && placed < game.size && (which === 'peek' || picture === game.picture)) {
-      game.session.peek()
-      table.current?.save()
+    if (game && (which === 'peek' || picture === game.picture)) {
+      if (challenge && placed < game.size) game.session.peek()
+      table.current?.peek()
     }
     if (which === 'progress') table.current?.save(false)
     setSelected(picture)
@@ -265,7 +321,26 @@ function Game({ library }: { library: Library }) {
     dialog.current?.close()
     setBrowsing(true)
   }
-  function restart(options: GameOptions) {
+  async function restart(options: GameOptions) {
+    if (!library.canStart(options.picture.src)) throw Error('Guest picture limit reached.')
+    const pour = {
+      width: window.innerWidth,
+      height: Math.max(
+        1,
+        window.innerHeight - (document.querySelector<HTMLElement>('.window')?.offsetHeight ?? 0),
+      ),
+    }
+    const run = hosted
+      ? await library.journal.start({
+          src: options.picture.src,
+          size: options.size,
+          mode: options.mode,
+          hard: options.hard,
+          daily: options.daily,
+          ...pour,
+        })
+      : undefined
+    if (!dialog.current?.open) return
     setBrowsing(false)
     dialog.current?.close()
     setStatus('loading')
@@ -277,21 +352,34 @@ function Game({ library }: { library: Library }) {
     table.current?.save(false)
     setGame({
       ...options,
-      id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+      pour: run ? pour : undefined,
+      id: run?.id ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
       session: new Session(),
-      seed: options.daily
-        ? dayNumber(options.daily)
-        : crypto.getRandomValues(new Uint32Array(1))[0],
+      seed:
+        run?.seed ??
+        (options.daily ? dayNumber(options.daily) : crypto.getRandomValues(new Uint32Array(1))[0]),
     })
   }
   return (
-    <main data-scene={scene}>
-      <WindowView scene={scene} />
+    <main data-scene={scene} data-focus={focused || undefined}>
+      {!focused && <WindowView scene={scene} />}
       <h1 className="brand pill">
         <Puzzle size={28} fill="currentColor" strokeWidth={1.5} />
         Pieceful
       </h1>
       <div className="tools">
+        {canFocus && (
+          <button
+            className="pill focusButton"
+            aria-label={focused ? 'Exit focus mode' : 'Focus mode'}
+            aria-keyshortcuts="F"
+            title={focused ? 'Exit focus mode (Esc)' : 'Focus mode (F)'}
+            onClick={() => setFocus(!focus)}
+          >
+            {focused ? <X /> : <Focus />}
+            <span>{focused ? 'Exit focus' : 'Focus'}</span>
+          </button>
+        )}
         <button
           className="pill progressButton"
           title="My progress and account"
@@ -365,7 +453,7 @@ function Game({ library }: { library: Library }) {
               <button onClick={() => location.reload()}>Retry</button>
             </div>
           )}
-          {challenge && (
+          {challenge && !focused && (
             <ChallengeStats
               session={game.session}
               points={placed === game.size && result ? result.score : placed * 10}
@@ -418,7 +506,7 @@ function Game({ library }: { library: Library }) {
             </div>
             {active?.count === 0 && <span className="dropHint">Drag pieces here</span>}
           </div>
-          <div ref={toolbar} className="toolbar">
+          <div ref={toolbar} className="toolbar" inert={status !== 'ready'}>
             <div className="actions pill">
               <button
                 aria-label="Edges"
@@ -539,6 +627,19 @@ function Game({ library }: { library: Library }) {
                   </button>
                 ))}
               </div>
+              {credit && (
+                <small className="credit sceneCredit">
+                  {credit.location} ·{' '}
+                  <a href={credit.source} target="_blank" rel="noreferrer">
+                    {credit.author}
+                  </a>
+                  {' · '}
+                  <a href={credit.licenseUrl} target="_blank" rel="noreferrer">
+                    {credit.license}
+                  </a>
+                  {' · Cropped'}
+                </small>
+              )}
               <label className="soundRow">
                 <Music2 size={19} />
                 Ambient sound
@@ -570,6 +671,7 @@ function Game({ library }: { library: Library }) {
             <div className="celebration">
               <img src={game.picture.src} alt={game.picture.title} />
               <h2 id="title">Puzzle complete</h2>
+              {hosted && <p role="status">{library.journal.verdict(game.id)}</p>}
               <p>
                 {game.picture.title} · {game.size.toLocaleString('en-US')} pieces
               </p>
@@ -682,6 +784,10 @@ function Game({ library }: { library: Library }) {
               <p>
                 <b>In Hard mode</b>, tap or right-click a piece to rotate it. On touch, hold it with
                 one finger and twist with a second.
+              </p>
+              <p>
+                <b>Focus mode</b> hides the view and controls. Press F to toggle it, or use the
+                button in the top right to return. Open trays stay available.
               </p>
               <p>
                 <b>Scenes and sound</b> changes the view outside and controls the ambience and

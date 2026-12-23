@@ -896,3 +896,77 @@ dialog {
     }
   }
 }
+
+.tools .focusButton {
+  gap: 7px;
+  width: auto;
+  padding: 0 16px;
+}
+main[data-focus] {
+  --sill: 0px;
+}
+main[data-focus] :is(.brand, .tools > :not(.focusButton), .print, .toolbar, .size.pill) {
+  display: none;
+}
+main[data-focus] .tools {
+  z-index: 2;
+  opacity: 0.72;
+}
+main[data-focus] .tools:is(:hover, :focus-within) {
+  opacity: 1;
+}
+main[data-focus] .saveWarning {
+  top: var(--top);
+  z-index: 2;
+}
+main[data-scene='aurora'],
+main[data-scene='dusk'] {
+  --tint: #20173780;
+}
+main:is([data-scene='aurora'], [data-scene='dusk']) .window::after {
+  filter: brightness(0.7) saturate(0.8);
+}
+.settings {
+  width: min(740px, 94vw);
+}
+.sceneChoices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sceneCredit {
+  margin: -6px 0 12px;
+}
+@media (max-width: 1330px), (max-height: 539px) {
+  .tools .focusButton {
+    width: 50px;
+    padding: 0;
+  }
+  .focusButton span {
+    display: none;
+  }
+}
+@media (max-width: 699px), (max-height: 539px) {
+  .tools .focusButton {
+    width: 44px;
+  }
+}
+@media (max-width: 680px) {
+  .settings {
+    width: min(410px, 94vw);
+  }
+  .settings article {
+    padding: 18px 14px 10px;
+  }
+  .sceneChoices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sceneChoices img {
+    height: clamp(38px, 7dvh, 62px);
+  }
+  .sceneChoices span {
+    padding: 5px 7px;
+  }
+  .sceneChoices svg {
+    margin-right: 4px;
+  }
+}

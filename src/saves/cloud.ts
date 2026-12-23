@@ -16,7 +16,7 @@ import {
   get,
   onValue,
 } from '@firebase/database'
-import { merge, readProfile, type Profile } from './profile'
+import { merge, recoverProfile, type Profile } from './profile'
 
 const demo = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === '1'
 const app = initializeApp(
@@ -52,7 +52,7 @@ function player(uid: string) {
   return ref(db, 'players/' + uid)
 }
 function decode(value: string | null) {
-  return readProfile(value === null ? null : JSON.parse(value))
+  return recoverProfile(value === null ? null : JSON.parse(value))
 }
 export async function load(uid: string) {
   return decode((await get(player(uid))).val())

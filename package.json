@@ -8,7 +8,10 @@
     "start": "next start",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "emulators": "npx --yes firebase-tools@14.27.0 emulators:start --project demo-pieceful --only auth,database"
+    "emulators": "npx --yes firebase-tools@14.27.0 emulators:start --project demo-pieceful --only auth,database",
+    "build:worker": "NEXT_PUBLIC_LEDGER=1 NEXT_PUBLIC_FIREBASE_EMULATORS=0 next build && node scripts/worker.mjs",
+    "deploy:cloudflare": "node scripts/cloudflare.mjs",
+    "ci": "npm test && npm run build:worker"
   },
   "dependencies": {
     "@firebase/app": "0.16.2",
@@ -19,6 +22,7 @@
     "@fontsource-variable/fraunces": "^5.3.2",
     "gsap": "^3.15.1",
     "idb-keyval": "^6.3.0",
+    "jose": "6.3.1",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "pixi.js": "^8.24.0",
@@ -30,6 +34,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "rolldown": "1.5.1",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

@@ -7,3 +7,7 @@ next-env.d.ts
 .env*
 
 *-debug.log
+
+out/
+dist/
+.wrangler/

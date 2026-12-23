@@ -87,6 +87,18 @@ export function createSound() {
     } else if (scene === 'forest') {
       wash(650, 0.23, 0.066, 0.1)
       wash(3600, 0.047, 0.13, 0.036)
+    } else if (scene === 'snow') {
+      wash(310, 0.31, 0.06, 0.14)
+      wash(1150, 0.07, 0.1, 0.04)
+    } else if (scene === 'blossom') {
+      wash(1250, 0.16, 0.14, 0.04)
+      wash(3300, 0.04, 0.22, 0.022)
+    } else if (scene === 'aurora') {
+      wash(280, 0.28, 0.038, 0.12)
+      wash(640, 0.085, 0.07, 0.05)
+    } else if (scene === 'dusk') {
+      wash(520, 0.22, 0.14, 0.07)
+      wash(1800, 0.045, 0.2, 0.027)
     } else {
       wash(210, 0.46, 0.047, 0.18)
       wash(850, 0.083, 0.085, 0.058)
@@ -95,14 +107,19 @@ export function createSound() {
     const detail = () => {
       if (!document.hidden) {
         const t = ctx.currentTime
-        if (scene === 'forest') {
-          const f = 1900 + Math.random() * 900
+        if (scene === 'forest' || scene === 'blossom') {
+          const f = (scene === 'forest' ? 1900 : 2650) + Math.random() * 900
           note(ctx, mix, f, 0.022, t, 0.19, f * 1.42)
           note(ctx, mix, f * 1.2, 0.016, t + 0.25, 0.22, f * 0.88)
         } else if (scene === 'rain') {
           note(ctx, mix, 600 + Math.random() * 1350, 0.025, t, 0.055, 410)
         } else if (scene === 'city') {
           note(ctx, mix, 160 + Math.random() * 40, 0.019, t, 2.8, 110)
+        } else if (scene === 'dusk') {
+          for (let i = 0; i < 4; i++) note(ctx, mix, 3600, 0.007, t + i * 0.12, 0.09, 3800)
+        } else if (scene === 'aurora') {
+          note(ctx, mix, 220, 0.016, t, 6)
+          note(ctx, mix, 330, 0.01, t + 0.5, 5)
         }
       }
       timer = window.setTimeout(
@@ -110,7 +127,7 @@ export function createSound() {
         scene === 'rain' ? 60 + Math.random() * 230 : 4800 + Math.random() * 6500,
       )
     }
-    if (scene !== 'sea') detail()
+    if (scene !== 'sea' && scene !== 'snow') detail()
     stopScene = () => {
       clearTimeout(timer)
       mix.gain.setTargetAtTime(0, ctx.currentTime, 0.08)

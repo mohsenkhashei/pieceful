@@ -1,0 +1,34 @@
+{
+  "blossom": {
+    "location": "Noshiro",
+    "taken": "2026-04-19",
+    "author": "掬茶",
+    "source": "https://commons.wikimedia.org/wiki/File:Row_of_cherry_trees_along_the_bank_of_Yoneshiro_River_(Noshiro)_20260419c.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "snow": {
+    "location": "Saas-Fee",
+    "taken": "2026-02-15",
+    "author": "Daniel Reust",
+    "source": "https://commons.wikimedia.org/wiki/File:Saas-Fee_im_Winter_mit_Panorama.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "aurora": {
+    "location": "Narvik",
+    "taken": "2026-01-10",
+    "author": "Leonhard Lenz",
+    "source": "https://commons.wikimedia.org/wiki/File:Sm%C3%A5b%C3%A5thavn_Narvik_with_aurora_2026-01-10_03.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "dusk": {
+    "location": "Hirosaki",
+    "taken": "2026-04-20",
+    "author": "掬茶",
+    "source": "https://commons.wikimedia.org/wiki/File:Cherry_blossoms_along_the_moat_of_Hirosaki_Castle_at_night_20260420h.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  }
+}

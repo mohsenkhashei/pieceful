@@ -17,7 +17,7 @@
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 31536000000 && newData.val() % 1 === 0"
           },
           "score": {
-            ".validate": "newData.isNumber() && newData.val() >= 500 && newData.val() <= 20000 && newData.val() % 1 === 0"
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (($board.matches(/^.*-50-(easy|hard)$/) && newData.val() >= 500 && newData.val() <= 997) || ($board.matches(/^.*-100-(easy|hard)$/) && newData.val() >= 1000 && newData.val() <= 1997) || ($board.matches(/^.*-200-(easy|hard)$/) && newData.val() >= 2000 && newData.val() <= 3997) || ($board.matches(/^.*-500-(easy|hard)$/) && newData.val() >= 5000 && newData.val() <= 9997) || ($board.matches(/^.*-1000-(easy|hard)$/) && newData.val() >= 10000 && newData.val() <= 19997))"
           },
           "$other": {
             ".validate": false

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
+  History,
   Award,
   Check,
   BookOpen,
@@ -14,11 +15,14 @@ import { timeLabel } from '../engine/session'
 import { progress } from '../saves/profile'
 import { demo, type Library } from '../saves/library'
 import { dailyStreak } from '../saves/challenge'
+import { Visitors } from './Visitors'
+import { describe, type LogEntry } from '../engine/actions'
 import archive from './archive.json'
 import pictures from './gallery.json'
 
 export function Progress({ library }: { library: Library }) {
-  const { user, cloud, profile, status } = library
+  const { user, cloud, status } = library
+  const profile = library.journal.progress(library.profile)
   const { completed, pictures: collection, seconds, nextSize, best } = progress(profile)
   const [tab, setTab] = useState('Collection')
   const streak = dailyStreak(profile)
@@ -59,12 +63,17 @@ export function Progress({ library }: { library: Library }) {
       <div className="player">
         <UserRound />
         <div>
-          <strong>{user?.displayName || (user ? 'Player' : 'Guest')}</strong>
+          <strong>{user?.displayName || (library.guest ? 'Guest' : 'Player')}</strong>
           <small>
             {user && status === 'Synced' ? <CloudCheck /> : <HardDrive />}
-            {status}
+            {library.journal.status || status}
           </small>
         </div>
+        {library.journal.player?.owner && (
+          <button className="account" onClick={() => setTab('Visitors')}>
+            Visitors
+          </button>
+        )}
         {cloud && (
           <button className="account" disabled={pending} onClick={account}>
             {user ? (
@@ -93,6 +102,13 @@ export function Progress({ library }: { library: Library }) {
       {cloud && (
         <p className="hint">Signed-in Challenge results appear on leaderboards under a nickname.</p>
       )}
+      {library.journal.player && (
+        <p className="hint">
+          Pieceful records puzzle moves to verify finishes. Visit details include active time,
+          device, country and referring site for the last 30 days. Global Privacy Control and Do Not
+          Track turn off visit reporting.
+        </p>
+      )}
       <div className="totals">
         <div>
           <strong>{completed.length}</strong>Finished
@@ -108,8 +124,8 @@ export function Progress({ library }: { library: Library }) {
         </div>
       </div>
       <div className="shelfTabs choices">
-        {['Collection', 'Best times', 'Awards'].map((title, index) => {
-          const Icon = [BookOpen, Clock3, Award][index]
+        {['Collection', 'Best times', 'Awards', 'Moves'].map((title, index) => {
+          const Icon = [BookOpen, Clock3, Award, History][index]
           return (
             <button key={title} aria-pressed={tab === title} onClick={() => setTab(title)}>
               <Icon />
@@ -118,7 +134,11 @@ export function Progress({ library }: { library: Library }) {
           )
         })}
       </div>
-      {tab === 'Awards' ? (
+      {tab === 'Visitors' && library.journal.player?.owner ? (
+        <Visitors />
+      ) : tab === 'Moves' ? (
+        <Moves library={library} />
+      ) : tab === 'Awards' ? (
         <section className="awards" aria-label="Achievements">
           <p>
             Daily streak · {streak.current} {streak.current === 1 ? 'day' : 'days'}
@@ -193,5 +213,90 @@ export function Progress({ library }: { library: Library }) {
         </p>
       )}
     </>
+  )
+}
+
+function Moves({ library }: { library: Library }) {
+  const { journal, profile } = library
+  const games = new Map(
+    (journal.player?.games ?? []).map((g) => [
+      g.id,
+      { ...g, date: new Date(g.started_at).toLocaleString() },
+    ]),
+  )
+  const choices = [
+    ...games.values(),
+    ...Object.values(profile.plays)
+      .reverse()
+      .filter((g) => !games.has(g.id)),
+  ]
+  const [id, choose] = useState(profile.table?.id ?? choices[0]?.id)
+  const [entries, setEntries] = useState<LogEntry[]>([])
+  const [error, failed] = useState(false)
+  const [before, setBefore] = useState(Number.MAX_SAFE_INTEGER)
+  useEffect(() => {
+    if (!id) return
+    let disposed = false
+    failed(false)
+    journal
+      .history(id, before)
+      .then((rows) => {
+        if (!disposed) setEntries(rows)
+      })
+      .catch(() => {
+        if (!disposed) failed(true)
+      })
+    return () => {
+      disposed = true
+    }
+  }, [id, before, journal])
+  if (!id) return <p className="hint">Start a puzzle to see your moves here.</p>
+  const game = games.get(id)
+  return (
+    <section className="history" aria-label="Move history">
+      <select
+        aria-label="Puzzle session"
+        value={id}
+        onChange={(e) => {
+          choose(e.target.value)
+          setEntries([])
+          setBefore(Number.MAX_SAFE_INTEGER)
+        }}
+      >
+        {choices.map((g, index) => (
+          <option key={g.id} value={g.id}>
+            {[...pictures, ...archive].find((pic) => pic.src === g.src)?.title} · {g.size} pieces ·{' '}
+            {games.get(g.id)?.date ?? '#' + (choices.length - index)}
+          </option>
+        ))}
+      </select>
+      {game && (
+        <p className="hint">
+          {game.completed_at || game.review ? journal.verdict(id) : 'In progress'} · {game.revision}{' '}
+          events recorded
+        </p>
+      )}
+      {error ? (
+        <p role="alert">Couldn’t load move history.</p>
+      ) : !entries.length ? (
+        <p className="hint">No moves recorded yet.</p>
+      ) : (
+        <ol>
+          {entries.map((entry) => (
+            <li key={entry.seq}>
+              <small>#{entry.seq}</small>
+              <span>{describe(entry)}</span>
+              <time>{new Date(entry.at).toLocaleTimeString()}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+      {before !== Number.MAX_SAFE_INTEGER && (
+        <button onClick={() => setBefore(Number.MAX_SAFE_INTEGER)}>Latest moves</button>
+      )}
+      {entries.length === 100 && entries.at(-1)!.seq > 1 && (
+        <button onClick={() => setBefore(entries.at(-1)!.seq)}>Older moves</button>
+      )}
+    </section>
   )
 }

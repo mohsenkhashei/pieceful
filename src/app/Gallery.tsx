@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CarFront,
   Coffee,
+  Flag,
   Images,
   Landmark,
   Leaf,
@@ -30,6 +31,7 @@ export type GameOptions = {
 }
 const categories = {
   All: Images,
+  Racing: Flag,
   Nature: Mountain,
   Cities: Landmark,
   Animals: PawPrint,
@@ -58,7 +60,9 @@ export function Gallery({
     }
   }, [today])
   const featured = pictures[dayNumber(today) % pictures.length]
-  const done = Object.values(library.profile.plays).some((p) => p.daily === today && p.onTime)
+  const done = Object.values(library.journal.progress(library.profile).plays).some(
+    (p) => p.daily === today && p.onTime,
+  )
   return (
     <section className="gallery" aria-label="Puzzle gallery">
       <header>
@@ -110,7 +114,13 @@ export function Gallery({
           .map((p, index) => (
             <button
               key={p.src}
-              aria-description={category === 'Nature' ? p.detail + ' image detail' : undefined}
+              aria-description={
+                p.series
+                  ? p.series + ' · ' + p.taken
+                  : category === 'Nature'
+                    ? p.detail + ' image detail'
+                    : undefined
+              }
               onClick={() => choose(p)}
               className="photo"
             >
@@ -121,9 +131,9 @@ export function Gallery({
                 width={480}
                 height={320}
               />
-              {category === 'Nature' && (
+              {(category === 'Nature' || p.series) && (
                 <small aria-hidden="true" className="detail">
-                  {p.detail}
+                  {p.series ? p.series + ' · ' + p.taken.slice(0, 4) : p.detail}
                 </small>
               )}
               <span>
@@ -142,6 +152,12 @@ export function Credit({ picture }: { picture: Picture }) {
     <small className="credit">
       {picture.source ? (
         <>
+          {picture.series && (
+            <>
+              {picture.series} · {picture.taken}
+              <br />
+            </>
+          )}
           Photo by{' '}
           <a
             href={picture.source}
@@ -178,11 +194,14 @@ export function Setup({
   daily?: string
   library: Library
   playing: boolean
-  start: (options: GameOptions) => void
+  start: (options: GameOptions) => Promise<void>
 }) {
   const [size, setSize] = useState<Size>(50)
   const [hard, setHard] = useState(false)
   const [mode, setMode] = useState<Mode>(daily ? 'Challenge' : 'Relax')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const allowed = library.canStart(picture.src)
   const board = boardKey({ src: picture.src, hard, size, daily })
   return (
     <>
@@ -230,8 +249,32 @@ export function Setup({
               : 'Timed play. Earn bonuses for fewer moves, placement streaks and finishing without a peek.'}
         </p>
         {playing && <p className="warning">Starting a puzzle clears your current table.</p>}
-        <button className="start" onClick={() => start({ picture, size, hard, mode, daily })}>
-          Start puzzle <ArrowRight />
+        {library.guest && (
+          <p className="hint">
+            {allowed
+              ? 'Guest pictures · ' + library.pictures.size + ' of 3 used. Replays are free.'
+              : 'You’ve played three guest pictures. Replay one or sign in for the full gallery.'}
+          </p>
+        )}
+        {error && (
+          <p className="warning" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          className="start"
+          disabled={!allowed || busy}
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await start({ picture, size, hard, mode, daily })
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Could not start puzzle. Try again.')
+              setBusy(false)
+            }
+          }}
+        >
+          {busy ? 'Opening…' : 'Start puzzle'} <ArrowRight />
         </button>
       </div>
     </>

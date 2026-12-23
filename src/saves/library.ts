@@ -1,6 +1,7 @@
 import { createStore, get, update } from 'idb-keyval'
-import { checkpoint, empty, merge, readProfile, type Profile, type Play } from './profile'
+import { checkpoint, empty, merge, recoverProfile, type Profile, type Play } from './profile'
 import type { TableState } from '../engine/table'
+import { Journal, hosted } from './journal'
 
 export const demo = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === '1'
 export const configured =
@@ -26,7 +27,20 @@ export class Library {
   private timer?: number
   private sending = false
   private stopped = false
-  private readonly key: string
+  private key: string
+  readonly journal = new Journal()
+  get guest() {
+    return !this.user && !this.journal.player?.member
+  }
+  get pictures() {
+    return new Set(
+      (this.journal.player?.games ?? Object.values(this.profile.plays)).map((p) => p.src),
+    )
+  }
+  canStart(src: string) {
+    const pictures = this.pictures
+    return !this.guest || pictures.size < 3 || pictures.has(src)
+  }
   private writes = 0
   profile: Profile = empty()
   status: SaveStatus = 'Saved on this device'
@@ -47,8 +61,16 @@ export class Library {
     return 'pieceful:recovery:' + this.key
   }
   async open(importGuest = false) {
+    await this.journal.open(this.key)
+    if (this.journal.player) this.key = 'site:' + this.journal.player.key
     try {
-      this.profile = readProfile(await get(this.key, store))
+      const saved = await get(this.key, store)
+      this.profile = recoverProfile(saved)
+      // Retain the original private Site's pre-account guest table.
+      if (!saved && hosted && this.journal.player?.member && !this.journal.player.games.length) {
+        this.profile = recoverProfile(await get('guest', store))
+        if (this.profile.table) await this.persist()
+      }
     } catch {
       this.report('Saving unavailable')
     }
@@ -56,7 +78,7 @@ export class Library {
     try {
       const pending = localStorage.getItem(this.recoveryKey)
       if (pending) {
-        this.profile = merge(this.profile, readProfile(JSON.parse(pending)))
+        this.profile = merge(this.profile, recoverProfile(JSON.parse(pending)))
         await this.persist(pending)
       }
     } catch {
@@ -69,8 +91,8 @@ export class Library {
           new Promise<never>((_, fail) => setTimeout(() => fail(Error('Offline')), 2500)),
         ])
         this.profile = merge(data, this.profile)
-        if (importGuest && !this.profile.table)
-          this.profile = readProfile(await get('guest', store))
+        if (importGuest && !this.profile.table && !Object.keys(this.profile.plays).length)
+          this.profile = recoverProfile(await get('guest', store))
         this.status = 'Sync pending'
         await this.persist()
       } catch {
@@ -97,7 +119,7 @@ export class Library {
     const snapshot = this.profile
     const revision = ++this.writes
     try {
-      await update<Profile>(this.key, (old) => merge(readProfile(old), snapshot), store)
+      await update<Profile>(this.key, (old) => merge(recoverProfile(old), snapshot), store)
       if (pending && localStorage.getItem(this.recoveryKey) === pending)
         localStorage.removeItem(this.recoveryKey)
       if (revision !== this.writes) return
@@ -130,7 +152,7 @@ export class Library {
       const combined = merge(data, this.profile)
       const newer = combined.table && combined.table.edited > (this.profile.table?.edited ?? 0)
       this.profile = { ...this.profile, plays: combined.plays }
-      await update<Profile>(this.key, (old) => merge(readProfile(old), combined), store)
+      await update<Profile>(this.key, (old) => merge(recoverProfile(old), combined), store)
       this.report(
         newer
           ? 'Newer table available · reload'
@@ -147,6 +169,7 @@ export class Library {
     }
   }
   stop() {
+    this.journal.stop()
     clearTimeout(this.timer)
     this.stopped = true
   }

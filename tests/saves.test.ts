@@ -2,7 +2,15 @@ import { boardKey, dailyStreak, personalBests } from '../src/saves/challenge'
 import { it, expect } from 'vitest'
 import { Puzzle, cut, turnAround } from '../src/engine/puzzle'
 import { Session } from '../src/engine/session'
-import { checkpoint, empty, merge, progress, readProfile, type Play } from '../src/saves/profile'
+import {
+  checkpoint,
+  empty,
+  merge,
+  progress,
+  readProfile,
+  recoverProfile,
+  type Play,
+} from '../src/saves/profile'
 import type { TableState } from '../src/engine/table'
 
 function sample() {
@@ -127,4 +135,33 @@ it('counts consecutive UTC daily finishes once per day and retains a best streak
   }
   expect(dailyStreak(profile, '2026-12-25')).toEqual({ current: 1, best: 3 })
   expect(dailyStreak(profile, '2026-12-26')).toEqual({ current: 0, best: 3 })
+})
+
+it('rejects invalid record fields before merging saves or constructing board paths', () => {
+  for (const fields of [
+    { id: '__proto__' },
+    { mode: 'Invalid' },
+    { daily: '2026-02-31' },
+    { src: '/gallery/not/a-picture.webp' },
+    { score: 998 },
+    { size: '50' },
+  ]) {
+    const { play, state } = sample()
+    const bad = checkpoint(empty(), Object.assign(play, fields), state, true, 1)
+    expect(() => recoverProfile(bad)).toThrow('Invalid play record')
+  }
+})
+
+it('retains history when a damaged table cannot be restored', () => {
+  const { play, state } = sample()
+  const profile = checkpoint(empty(), play, state, true, 100)
+  state.puzzle.fixed.push(state.puzzle.groups[0].ids[0])
+  expect(() => readProfile(profile)).toThrow('Invalid saved piece layout')
+  expect(recoverProfile(profile)).toEqual({ version: 1, plays: profile.plays })
+  state.puzzle.fixed.pop()
+  state.active = 'Missing'
+  expect(() => readProfile(profile)).toThrow('Invalid active tray')
+  state.active = 'Sky'
+  state.session.moves = -1
+  expect(() => readProfile(profile)).toThrow('Invalid table state')
 })

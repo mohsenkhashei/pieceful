@@ -1,4 +1,4 @@
-import { sizes, type Size } from '../engine/puzzle'
+import { sizes, validateLayout, type Size } from '../engine/puzzle'
 import { utcDay } from './challenge'
 import { Session, type Mode } from '../engine/session'
 import type { TableState } from '../engine/table'
@@ -76,39 +76,82 @@ export function merge(a: Profile, b: Profile): Profile {
 export function readProfile(data: unknown): Profile {
   if (data == null) return empty()
   const profile = data as Profile
-  if (profile.version !== 1 || !profile.plays) throw Error('Unsupported save format')
+  if (
+    profile.version !== 1 ||
+    !profile.plays ||
+    typeof profile.plays !== 'object' ||
+    Array.isArray(profile.plays)
+  )
+    throw Error('Unsupported save format')
   const { table, plays } = profile
   for (const [id, play] of Object.entries(plays)) {
     if (
+      !play ||
       play.id !== id ||
+      Object.hasOwn(Object.prototype, id) ||
+      !Number.isInteger(play.size) ||
       !Object.hasOwn(sizes, play.size) ||
       typeof play.src !== 'string' ||
+      !/^\/(coast|gallery\/[a-z0-9-]{1,80})\.webp$/.test(play.src) ||
+      !Number.isSafeInteger(play.seed) ||
+      typeof play.hard !== 'boolean' ||
+      (play.mode !== 'Relax' && play.mode !== 'Challenge') ||
       !Number.isFinite(play.elapsed) ||
       play.elapsed < 0 ||
       (play.finished != null && (!Number.isFinite(play.finished) || play.finished < 0)) ||
       (play.score != null &&
-        (!Number.isSafeInteger(play.score) || play.score < 0 || play.score > play.size * 20)) ||
-      (play.daily != null && !/^\d{4}-\d{2}-\d{2}$/.test(play.daily))
+        (!Number.isSafeInteger(play.score) ||
+          play.score < play.size * 10 ||
+          play.score > play.size * 20 - 3)) ||
+      (play.daily != null &&
+        (typeof play.daily !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(play.daily) ||
+          !Number.isFinite(Date.parse(play.daily)) ||
+          utcDay(Date.parse(play.daily)) !== play.daily))
     )
       throw Error('Invalid play record')
   }
   if (table) {
-    const { order, camera, session, puzzle } = table.state
+    const { order, camera, session, puzzle, page, active, outline } = table.state
     const size = plays[table.id]?.size
+    const seq = table.state.sequence ?? 0
+    if (!Number.isSafeInteger(seq) || seq < 0) throw Error('Invalid move sequence')
     if (
       !size ||
+      typeof table.id !== 'string' ||
+      !Object.hasOwn(plays, table.id) ||
+      !Array.isArray(order) ||
       order.length !== size ||
       new Set(order).size !== size ||
       order.some((id) => !Number.isInteger(id) || id < 0 || id >= size) ||
       ![camera.x, camera.y, camera.zoom, session.elapsed, table.edited].every(Number.isFinite) ||
       camera.zoom <= 0 ||
+      camera.zoom > 10 ||
       session.elapsed < 0 ||
-      !Array.isArray(puzzle.trays) ||
-      puzzle.trays.some((n) => typeof n !== 'string')
+      ![session.moves, session.peak, session.streak, session.bestStreak, page].every(
+        (n) => Number.isSafeInteger(n) && n >= 0,
+      ) ||
+      session.peak > size ||
+      session.bestStreak > session.peak ||
+      session.streak > session.bestStreak ||
+      typeof session.peeked !== 'boolean' ||
+      typeof outline !== 'boolean'
     )
       throw Error('Invalid table state')
+    validateLayout(puzzle, size)
+    if (active !== undefined && !puzzle.trays.includes(active)) throw Error('Invalid active tray')
   }
   return profile
+}
+
+// Keep the collection playable when only the active table was damaged.
+export function recoverProfile(data: unknown): Profile {
+  try {
+    return readProfile(data)
+  } catch (error) {
+    if (!data || typeof data !== 'object' || !Object.hasOwn(data, 'table')) throw error
+    return readProfile({ ...data, table: undefined })
+  }
 }
 
 export function progress(profile: Profile) {

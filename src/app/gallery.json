@@ -377,5 +377,101 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
     "detail": "Hard"
+  },
+  {
+    "title": "Leclerc at Suzuka",
+    "src": "/gallery/suzuka-leclerc.webp",
+    "thumb": "/gallery/suzuka-leclerc-small.webp",
+    "category": "Racing",
+    "series": "Formula 1",
+    "taken": "2026-03-27",
+    "author": "Martin Lee",
+    "source": "https://commons.wikimedia.org/wiki/File:Ferrari_SF-26_-_Charles_Leclerc_approaches_Spoon_Curve_at_Suzuka_during_the_2026_Japanese_GP_(55194289242).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Márquez on Ducati",
+    "src": "/gallery/marquez-austria.webp",
+    "thumb": "/gallery/marquez-austria-small.webp",
+    "category": "Racing",
+    "series": "MotoGP",
+    "taken": "2026-09-18",
+    "author": "Lukas Raich",
+    "source": "https://commons.wikimedia.org/wiki/File:MotoGP_2026_Austria_Nr._93_M%C3%A1rquez_(1).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Heller in Curicó",
+    "src": "/gallery/curico-rally.webp",
+    "thumb": "/gallery/curico-rally-small.webp",
+    "category": "Racing",
+    "series": "RallyMobil",
+    "taken": "2026-03-15",
+    "author": "RL GNZLZ",
+    "source": "https://commons.wikimedia.org/wiki/File:RallyMobil_Curic%C3%B3_2026._Alberto_Heller,_Toyota_GR_Yaris_Rally2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Singapore Sprint",
+    "src": "/gallery/norris-singapore.webp",
+    "thumb": "/gallery/norris-singapore-small.webp",
+    "category": "Racing",
+    "series": "Formula 1",
+    "taken": "2026-10-10",
+    "author": "Liauzh",
+    "source": "https://commons.wikimedia.org/wiki/File:2026_Singapore_GP_-_McLaren_-_Lando_Norris_-_Sprint_Race.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Acosta on KTM",
+    "src": "/gallery/acosta-ktm.webp",
+    "thumb": "/gallery/acosta-ktm-small.webp",
+    "category": "Racing",
+    "series": "MotoGP",
+    "taken": "2026-09-18",
+    "author": "Lukas Raich",
+    "source": "https://commons.wikimedia.org/wiki/File:MotoGP_2026_Austria_Nr._37_Acosta_(1).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Le Mans 499P",
+    "src": "/gallery/le-mans-ferrari.webp",
+    "thumb": "/gallery/le-mans-ferrari-small.webp",
+    "category": "Racing",
+    "series": "Endurance",
+    "taken": "2026-06-07",
+    "author": "T GOUREAU",
+    "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._51_Ferrari_499P.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Verstappen at Spa",
+    "src": "/gallery/verstappen-spa.webp",
+    "thumb": "/gallery/verstappen-spa-small.webp",
+    "category": "Racing",
+    "series": "Formula 1",
+    "taken": "2026-07-28",
+    "author": "Der Alf",
+    "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_Red_Bull_Racing,_Red_Bull_RB22,_Max_Verstappen,_Spa_Francorchamps_(55425736764).jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "title": "Bezzecchi on Aprilia",
+    "src": "/gallery/bezzecchi-aprilia.webp",
+    "thumb": "/gallery/bezzecchi-aprilia-small.webp",
+    "category": "Racing",
+    "series": "MotoGP",
+    "taken": "2026-09-18",
+    "author": "Lukas Raich",
+    "source": "https://commons.wikimedia.org/wiki/File:MotoGP_2026_Austria_Nr._72_Bezzecchi_(2).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   }
 ]

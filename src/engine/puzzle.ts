@@ -28,7 +28,7 @@ export interface Piece {
 
 // Each edge is a sequence of cubic Béziers. Reversing all control points
 // gives the other piece the exact same cut, including the neck.
-export function cut(size: Size, seed: number) {
+export function cut(size: Size, seed: number, drawEdges = true) {
   const rand = random(seed)
   const [cols, rows] = sizes[size]
   const w = WIDTH / cols,
@@ -64,13 +64,16 @@ export function cut(size: Size, seed: number) {
   for (let id = 0; id < size; id++) {
     const col = id % cols,
       row = Math.floor(id / cols)
-    const sides = [
-      row ? reverse(pieces[id - cols].sides[2], -w, 0) : edge(w, 0, true),
-      edge(0, h, col === cols - 1),
-      edge(-w, 0, row === rows - 1),
-      col ? reverse(pieces[id - 1].sides[1], 0, h) : edge(0, -h, true),
-    ]
-    const neighbors = [id - cols, id + 1, id + cols, id - 1].filter((_, i) => sides[i].length > 2)
+    const sides = drawEdges
+      ? [
+          row ? reverse(pieces[id - cols].sides[2], -w, 0) : edge(w, 0, true),
+          edge(0, h, col === cols - 1),
+          edge(-w, 0, row === rows - 1),
+          col ? reverse(pieces[id - 1].sides[1], 0, h) : edge(0, -h, true),
+        ]
+      : []
+    const connected = [row > 0, col < cols - 1, row < rows - 1, col > 0]
+    const neighbors = [id - cols, id + 1, id + cols, id - 1].filter((_, i) => connected[i])
     pieces.push({ id, x: col * w, y: row * h, sides, neighbors })
   }
   return { pieces, w, h, cols, rows }
@@ -103,6 +106,36 @@ export function turnAround(group: Group, pivot: Point, turns: number) {
 }
 
 export type PuzzleState = { fixed: number[]; groups: Group[]; trays: string[] }
+
+export function validateLayout({ fixed, groups, trays }: PuzzleState, count: number) {
+  if (
+    !Array.isArray(fixed) ||
+    !Array.isArray(groups) ||
+    !Array.isArray(trays) ||
+    fixed.length > count ||
+    groups.length > count ||
+    trays.some((n) => typeof n !== 'string' || !n.trim() || n.length > 24) ||
+    new Set(trays).size !== trays.length ||
+    groups.some(
+      (g) =>
+        !Array.isArray(g.ids) ||
+        !g.ids.length ||
+        g.ids.length > count ||
+        !Number.isFinite(g.x) ||
+        !Number.isFinite(g.y) ||
+        ![0, 1, 2, 3].includes(g.turn) ||
+        (g.tray !== undefined && !trays.includes(g.tray)),
+    )
+  )
+    throw new Error('Invalid saved piece layout')
+  const ids = [...fixed, ...groups.flatMap((g) => g.ids)]
+  if (
+    ids.length !== count ||
+    new Set(ids).size !== count ||
+    ids.some((id) => !Number.isInteger(id) || id < 0 || id >= count)
+  )
+    throw new Error('Invalid saved piece layout')
+}
 
 export class Puzzle {
   fixed: Group = { ids: [], x: 0, y: 0, turn: 0 }
@@ -139,23 +172,8 @@ export class Puzzle {
   }
 
   restore(state: PuzzleState) {
+    validateLayout(state, this.groups.length)
     const { fixed, groups, trays } = structuredClone(state)
-    const ids = [...fixed, ...groups.flatMap((g) => g.ids)]
-    if (
-      ids.length !== this.groups.length ||
-      new Set(ids).size !== ids.length ||
-      ids.some((id) => !Number.isInteger(id) || id < 0 || id >= ids.length) ||
-      groups.some(
-        (g) =>
-          !g.ids.length ||
-          !Number.isFinite(g.x) ||
-          !Number.isFinite(g.y) ||
-          ![0, 1, 2, 3].includes(g.turn) ||
-          (g.tray && !trays.includes(g.tray)),
-      )
-    ) {
-      throw new Error('Invalid saved piece layout')
-    }
     this.trays = trays
     this.fixed.ids = fixed
     for (const group of [this.fixed, ...groups]) {
