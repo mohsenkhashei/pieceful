@@ -160,6 +160,7 @@ function Game({ library }: { library: Library }) {
   }, [preferences])
   const host = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
+  const toolbar = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const [trays, setTrays] = useState<TrayState>({ names: [], page: 0, pages: 1 })
   const [name, setName] = useState('')
@@ -220,6 +221,7 @@ function Game({ library }: { library: Library }) {
           onPlaced: setPlaced,
           onZoom: setZoom,
           dock: dock.current!,
+          toolbar: toolbar.current!,
           onTrays: setTrays,
         },
         signal,
@@ -416,7 +418,7 @@ function Game({ library }: { library: Library }) {
             </div>
             {active?.count === 0 && <span className="dropHint">Drag pieces here</span>}
           </div>
-          <div className="toolbar">
+          <div ref={toolbar} className="toolbar">
             <div className="actions pill">
               <button
                 aria-label="Edges"

@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { bake, board, footprint } from './atlas'
 import { celebrate } from './finish'
 import type { Session, Result, SessionState } from './session'
-import { fit, scatter } from './layout'
+import { fit, scatter, tableView } from './layout'
 import {
   cut,
   HEIGHT,
@@ -37,6 +37,7 @@ type Options = {
   session: Session
   hard: boolean
   dock: HTMLElement
+  toolbar: HTMLElement
   onTrays: (trays: TrayState) => void
   seed: number
   size: Size
@@ -95,15 +96,21 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     sprite.pivot.set(atlas.pad + w / 2, atlas.pad + h / 2)
     return sprite
   })
+  const { toolbar } = options
   const rack = createRack(puzzle, app.stage, sprites, options.dock, host, (state) => {
     options.onTrays(state)
-    // Keep the top row available for drops while the sorting tray is open.
-    const height = app.screen.height
-    const top = state.active ? options.dock.getBoundingClientRect().bottom - host.offsetTop + 14 : 0
-    const bottom = height - (height < 540 ? 74 : 110)
-    base = fit(app.screen.width, height)
-    if (top) base = Math.min(base, Math.max(90, bottom - top) / HEIGHT)
-    centerY = Math.max(height / 2, top + (HEIGHT * base) / 2)
+    if (host.clientWidth !== app.screen.width || host.clientHeight !== app.screen.height) {
+      stop()
+      app.renderer.resize(host.clientWidth, host.clientHeight)
+    }
+    const view = tableView(
+      app.screen.width,
+      app.screen.height,
+      state.active ? options.dock.offsetHeight : 0,
+      toolbar.offsetTop - host.offsetTop,
+    )
+    base = view.base
+    centerY = view.centerY
   })
   const carry = app.stage.addChild(new Container())
   let base = fit(host.clientWidth, host.clientHeight),
@@ -155,8 +162,15 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   function invalidate() {
     if (!raf) raf = requestAnimationFrame(draw)
   }
-  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const speed = motion ? 0.22 : 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let motion = !reduced.matches
+  reduced.addEventListener(
+    'change',
+    () => {
+      motion = !reduced.matches
+    },
+    { signal },
+  )
   function world(p: Point) {
     return {
       x: camera.x + (p.x - app.screen.width / 2) / (base * camera.zoom),
@@ -182,6 +196,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   function place(id: number) {
     const g = puzzle.groups[id],
       s = sprites[id]
+    if (g.tray) gsap.killTweensOf(s)
     const parent = g.tray ? rack.storage : g === puzzle.fixed ? fixed : loose
     parent.addChild(s)
     s.scale.set(1)
@@ -263,6 +278,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       clearFinish = undefined
       onPlaced(puzzle.fixed.ids.length)
     }
+    host.dataset.dragging = 'true'
     held = g
     pickedId = id
     slot = g.tray ? Math.min(...g.ids.map((i) => rack.storage.getChildIndex(sprites[i]))) : -1
@@ -274,17 +290,20 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     }
     anchor = { x: p.x - g.x, y: p.y - g.y }
     for (const member of g.ids) {
+      gsap.killTweensOf(sprites[member])
       silhouette(shadow, member)
       picked.addChild(sprites[member])
     }
     moveGroup(g)
     canvas.style.cursor = 'grabbing'
-    gsap.to(lift, { amount: 1, duration: speed * 0.5, onUpdate: () => moveGroup(g) })
+    gsap.to(lift, { amount: 1, duration: motion ? 0.11 : 0, onUpdate: () => moveGroup(g) })
   }
   function release(p: Point, turns = 0, cancel = false) {
     if (!held) return
     const moving = held
     held = undefined
+    delete host.dataset.dragging
+    const lifted = lift.amount > 0
     gsap.killTweensOf(lift)
     lift.amount = 0
     for (const copy of shadow.removeChildren()) copy.destroy()
@@ -302,7 +321,20 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     }
     const target = cancel ? puzzle.groups[pickedId] : puzzle.drop(moving)
     if (!cancel && (!tap || turns || target !== moving)) session.move(puzzle.fixed.ids.length)
-    for (const id of moving.ids) place(id)
+    for (const id of moving.ids) {
+      const sprite = sprites[id]
+      const from = { x: sprite.x, y: sprite.y }
+      place(id)
+      if (motion && !cancel && !target.tray && (lifted || turns)) {
+        gsap.from(sprite, {
+          ...from,
+          angle: sprite.angle - turns * 90,
+          duration: turns ? 0.16 : 0.12,
+          ease: 'power2.out',
+          onUpdate: invalidate,
+        })
+      }
+    }
     if (target.tray && slot >= 0) {
       moving.ids.forEach((id, i) => rack.storage.setChildIndex(sprites[id], slot + i))
     }
@@ -327,7 +359,11 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     if (target !== moving && motion) {
       const glow = stage.addChild(new Container())
       glow.blendMode = 'add'
-      for (const id of moving.ids) silhouette(glow, id).position.copyFrom(sprites[id].position)
+      for (const id of moving.ids) {
+        const piece = silhouette(glow, id)
+        piece.position.copyFrom(center(id))
+        piece.angle = target.turn * 90
+      }
       gsap.fromTo(
         glow,
         { alpha: 0.36 },
@@ -384,14 +420,14 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     zoomTarget = Math.min(
       1,
       app.screen.width / (2 * extentX) / base,
-      app.screen.height / (2 * extentY) / base,
+      Math.min(centerY - options.dock.offsetHeight, app.screen.height - centerY) / extentY / base,
     )
     if (zoomTarget > 0.95) zoomTarget = 1
     gsap.to(camera, {
       x: WIDTH / 2,
       y: HEIGHT / 2,
       zoom: zoomTarget,
-      duration: speed,
+      duration: motion ? 0.22 : 0,
       onUpdate: updateCamera,
     })
   }
@@ -402,6 +438,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     lastTap: Point | undefined,
     lastTime = 0
   let twist = 0
+  let gesture: 'pinch' | 'turn' | undefined
+  let initialPinch: ReturnType<typeof pinch>
   function pinch() {
     const [a, b] = pointers.values()
     return {
@@ -442,18 +480,22 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       velocity = { x: 0, y: 0 }
       lastMove = e.timeStamp
       if (pointers.size === 2) {
-        if (pending !== undefined && options.hard && tap) grab(pending, world(tap))
-        pending = undefined
-        tap = undefined
+        gesture = options.hard && (pending !== undefined || held) ? undefined : 'pinch'
+        initialPinch = pinch()
         twist = 0
-        if (held && !options.hard) release([...pointers.values()][0])
+        tap = undefined
+        lastTap = undefined
+        if (held && !options.hard) release(p, 0, true)
+        if (gesture) pending = undefined
         return
       }
       const id = hit(p)
       tap = p
       if (
         id !== undefined &&
-        (puzzle.groups[id] === puzzle.fixed || puzzle.groups[id].ids.length > 1)
+        (e.pointerType === 'touch' ||
+          puzzle.groups[id] === puzzle.fixed ||
+          puzzle.groups[id].ids.length > 1)
       ) {
         pending = id
         pressedAt = e.timeStamp
@@ -472,13 +514,27 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
         return
       }
       if (pointers.size === 2) {
-        const old = pinch(),
-          origin = world(old)
+        const old = pinch()
         pointers.set(e.pointerId, p)
         const next = pinch()
-        if (held) {
-          const delta = next.angle - old.angle
-          twist += Math.atan2(Math.sin(delta), Math.cos(delta))
+        const delta = next.angle - old.angle
+        twist += Math.atan2(Math.sin(delta), Math.cos(delta))
+        const from = gesture ? old : initialPinch
+        if (!gesture) {
+          // Wait for intent before detaching a piece under either finger.
+          if (Math.abs(twist) > 0.26) {
+            gesture = 'turn'
+            if (pending !== undefined) grab(pending, world([...pointers.values()][0]))
+          } else if (
+            Math.abs(next.d - initialPinch.d) > 5 ||
+            Math.hypot(next.x - initialPinch.x, next.y - initialPinch.y) > 5
+          ) {
+            gesture = 'pinch'
+            if (held) release(p, 0, true)
+          } else return
+          pending = undefined
+        }
+        if (gesture === 'turn' && held) {
           if (Math.abs(twist) >= Math.PI * 0.28) {
             const direction = Math.sign(twist)
             turnAround(held, center(pickedId), direction)
@@ -489,7 +545,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
           }
           return
         }
-        camera.zoom = zoomTarget = clampZoom((camera.zoom * next.d) / old.d)
+        const origin = world(from)
+        camera.zoom = zoomTarget = clampZoom((camera.zoom * next.d) / from.d)
         const now = world(next)
         camera.x += origin.x - now.x
         camera.y += origin.y - now.y
@@ -524,6 +581,9 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   function up(e: PointerEvent) {
     if (!pointers.delete(e.pointerId)) return
     if (pointers.size) {
+      velocity = { x: 0, y: 0 }
+      pending = undefined
+      lastMove = e.timeStamp
       if (held) {
         const first = world([...pointers.values()][0])
         anchor = { x: first.x - held.x, y: first.y - held.y }
@@ -619,13 +679,12 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     if (activePlay() && !document.hidden && !held && !pointers.size && !settled) save(false)
   }, 5000)
   const observer = new ResizeObserver(() => {
-    if (host.clientWidth === app.screen.width && host.clientHeight === app.screen.height) return
-    app.renderer.resize(host.clientWidth, host.clientHeight)
     rack.refresh()
-    reset()
     invalidate()
   })
   observer.observe(host)
+  observer.observe(options.dock)
+  observer.observe(toolbar)
   signal.addEventListener(
     'abort',
     () => {
@@ -633,7 +692,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       clearInterval(heartbeat)
       observer.disconnect()
       clearFinish?.()
-      gsap.killTweensOf([camera, lift, ...stage.children])
+      gsap.killTweensOf([camera, lift, ...stage.children, ...sprites])
       cancelAnimationFrame(raf)
       const frameSource = frame.texture.source,
         outlineSource = outline.texture.source

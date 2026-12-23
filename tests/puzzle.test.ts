@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { cut, Puzzle, sizes, turnAround, EDGES, type Size } from '../src/engine/puzzle'
-import { scatter } from '../src/engine/layout'
+import { HEIGHT, cut, Puzzle, sizes, turnAround, EDGES, type Size } from '../src/engine/puzzle'
+import { scatter, tableView } from '../src/engine/layout'
 
 it('reproduces a cut and changes with the seed', () => {
   expect(cut(50, 1)).toEqual(cut(50, 1))
@@ -130,4 +130,19 @@ it('lifts just one placed piece and splits disconnected neighbours after removal
   single.y = 0
   expect(puzzle.drop(single)).toBe(puzzle.fixed)
   expect(puzzle.fixed.ids).toHaveLength(3)
+})
+
+it('keeps the board between the tray and bottom controls in both orientations', () => {
+  for (const [width, height, tray, toolbar] of [
+    [568, 254, 96, 196],
+    [667, 309, 96, 251],
+    [320, 502, 110, 392],
+    [390, 751, 110, 641],
+    [1440, 808, 132, 722],
+  ]) {
+    const { base, centerY } = tableView(width, height, tray, toolbar)
+    const half = (HEIGHT * base) / 2
+    expect(centerY - half).toBeGreaterThanOrEqual(tray + 8)
+    expect(centerY + half).toBeLessThanOrEqual(toolbar - 9)
+  }
 })

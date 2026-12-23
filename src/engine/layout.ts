@@ -2,10 +2,20 @@ import { type Cut, WIDTH, HEIGHT, random } from './puzzle'
 
 export function fit(width: number, height: number) {
   const portrait = height > width * 1.18
+  const boardWidth = portrait ? (width < 370 ? 0.68 : 0.76) : 0.51
   return Math.min(
-    (width * (portrait ? 0.79 : 0.51)) / WIDTH,
+    (width * boardWidth) / WIDTH,
     (height * (portrait ? 0.37 : height < 430 ? 0.51 : 0.59)) / HEIGHT,
   )
+}
+
+// Scale the frame and its surrounding loose pieces together on short screens.
+export function tableView(width: number, height: number, top: number, toolbar: number) {
+  const half = (height - top) / 2
+  const scale = fit(width, height - top)
+  const room = Math.max(50, toolbar - top - 10)
+  const ratio = Math.min(1, room / (half + (HEIGHT * scale) / 2))
+  return { base: scale * ratio, centerY: top + half * ratio }
 }
 
 // Best of several random positions keeps the pour irregular but leaves pieces accessible.
@@ -18,8 +28,8 @@ export function scatter(layout: Cut, seed: number, width: number, height: number
     ph = layout.h * scale
   const small = width < 700 || height < 540
   const margin = small ? 8 : 16
-  const stacked = width <= 880 && !(height < 540 && width >= 610)
-  const bar = stacked ? 115 : width <= 1100 || height < 540 ? 230 : 340
+  const stacked = width <= 880 && !(height < 540 && width >= 480)
+  const bar = stacked ? 110 : width <= 1100 || height < 540 ? 230 : 340
   const many = layout.pieces.length === 1000
   const rightSpace = (small ? 80 : 198) + (many ? 23 : 0)
   const cells = new Map<string, number[][]>()

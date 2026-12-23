@@ -1,6 +1,6 @@
 # Pieceful
 
-Milestone 6 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 36 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
+Milestone 7 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 36 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
 
 ## Run locally
 
@@ -48,9 +48,18 @@ Drag matching neighbours together, then move the group onto the matching outline
 - Drag any placed piece out of the frame, even after completion. Drag a loose group to move it together, or hold a piece for 0.4 seconds before dragging to lift it on its own.
 - In **Hard** mode, tap or right-click to rotate a piece or group clockwise. On touch, hold a piece and twist with a second finger. Only upright groups snap into the board.
 
+## Phone checks before deployment
+
+1. Start **Golden Valley → 50 → Hard → Challenge**. Tap a piece to turn it, then drag it. Check that it settles on release and that the controls return to full opacity.
+2. Tap **Edges**. Spread two fingers starting over a tray piece. The table should zoom with the piece still in its slot. Twist around a piece to turn it instead.
+3. Rotate the phone with the tray open. Check the zoom level, page through the tray and close it. Reload to check the saved camera. **Fit table** recenters the puzzle.
+4. Enable Reduce Motion in the device settings. Check the still window, immediate zoom and piece rotation. Test again with 1,000 pieces.
+
+Use a trusted local development origin for physical phone tests. The Firebase demo connects to the browser device's loopback address. Use guest mode for network testing unless both emulator ports are forwarded to that device.
+
 ## Atmosphere and completion
 
-Open **Scenes and sound** at the top right to switch between Seaside, Rainfall, Forest and City lights. The locally bundled panoramas have animated overlays. The system reduced-motion setting disables the moving layers and shine. Web Audio generates the ambience, fit click and finish chime locally. Ambient sound starts off and effects start on. A fit also gives a short vibration on supported devices.
+Open **Scenes and sound** at the top right to switch between Seaside, Rainfall, Forest and City lights. The locally bundled panoramas have animated overlays. The system reduced-motion setting disables the moving layers, shine, animated drops and dialog transitions. During normal play the lower controls soften after five seconds and dim while a piece is held. Web Audio generates the ambience, fit click and finish chime locally. Ambient sound starts off and effects start on. A fit also gives a short vibration on supported devices.
 
 After the final snap, the picture settles and the results open. **View puzzle** returns to the table and **Complete!** reopens the results.
 

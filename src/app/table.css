@@ -3,6 +3,9 @@
   --ink: #293e32;
   --paper: #fffaf0;
   --inset: clamp(18px, 2.25vw, 36px);
+  --left: max(var(--inset), env(safe-area-inset-left));
+  --right: max(var(--inset), env(safe-area-inset-right));
+  --top: max(var(--inset), env(safe-area-inset-top));
 }
 * {
   box-sizing: border-box;
@@ -83,10 +86,10 @@ button svg {
 .brand,
 .tools {
   position: absolute;
-  top: max(var(--inset), env(safe-area-inset-top));
+  top: var(--top);
 }
 .brand {
-  left: var(--inset);
+  left: var(--left);
   font:
     550 27px 'Fraunces Variable',
     serif;
@@ -135,7 +138,7 @@ em {
   margin-left: 2px;
 }
 .tools {
-  right: var(--inset);
+  right: var(--right);
   display: flex;
   gap: 10px;
 }
@@ -173,7 +176,7 @@ em {
   background: #d7d4c6;
 }
 .size.pill {
-  right: var(--inset);
+  right: var(--right);
   padding: 0 17px 0 20px;
   gap: 11px;
   font-weight: 600;
@@ -183,7 +186,7 @@ em {
   color: var(--green);
 }
 .print {
-  left: calc(var(--inset) + 4px);
+  left: calc(var(--left) + 4px);
   transform: rotate(-6deg);
   padding: 9px 9px 4px;
   display: block;
@@ -333,7 +336,7 @@ p {
   .print {
     padding: 5px 5px 1px;
     font-size: 14px;
-    left: 12px;
+    left: var(--left);
   }
   .print img {
     width: 67px;
@@ -381,8 +384,6 @@ p {
   .print span {
     display: none;
   }
-  .zoom {
-  }
   .zoom output {
     display: none;
   }
@@ -414,11 +415,11 @@ p {
 }
 .dock {
   position: absolute;
-  width: min(820px, calc(100% - 24px));
-  height: 132px;
+  width: var(--tray-width);
+  height: var(--tray-height);
   left: 50%;
   translate: -50% 0;
-  top: calc(max(var(--inset), env(safe-area-inset-top)) + 65px);
+  top: var(--tray-top);
   pointer-events: none;
   font-size: 14px;
 }
@@ -539,8 +540,6 @@ p {
     padding: 0 10px;
   }
   .dock {
-    height: 110px;
-    top: calc(max(var(--inset), env(safe-area-inset-top)) + 54px);
     font-size: 13px;
   }
   .dropHint {
@@ -558,9 +557,18 @@ p {
     grid-column: span 2;
   }
 }
-@media (min-width: 610px) and (max-height: 539px) {
+@media (min-width: 480px) and (max-height: 539px) {
   .toolbar {
     display: flex;
+  }
+}
+@media (min-width: 480px) and (max-width: 609px) and (max-height: 539px) {
+  .print img {
+    width: 47px;
+  }
+  .print span,
+  .zoom output {
+    display: none;
   }
 }
 @media (max-width: 380px) {
@@ -571,6 +579,12 @@ p {
 
 main {
   --sill: clamp(88px, 24dvh, 320px);
+  --tray-width: min(
+    820px,
+    calc(100% - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right)))
+  );
+  --tray-height: 132px;
+  --tray-top: max(calc(var(--top) + 60px), calc(var(--sill) - var(--tray-height)));
 }
 .table {
   top: var(--sill);
@@ -637,8 +651,34 @@ main[data-scene='forest'] {
 .sceneButton svg:last-child {
   width: 16px;
 }
-.dock {
-  top: calc(var(--sill) + 10px);
+/* Keep the tray above the play area without drawing loose pieces over the window. */
+.table:has(~ .dock:not([hidden])) {
+  top: var(--tray-top);
+  --gutter: calc((100% - var(--tray-width)) / 2);
+  clip-path: polygon(
+    var(--gutter) 0,
+    calc(100% - var(--gutter)) 0,
+    calc(100% - var(--gutter)) var(--tray-height),
+    100% var(--tray-height),
+    100% 100%,
+    0 100%,
+    0 var(--tray-height),
+    var(--gutter) var(--tray-height)
+  );
+}
+@media (max-width: 880px), (max-height: 539px) {
+  main {
+    --tray-height: 110px;
+    --tray-top: max(calc(var(--top) + 54px), calc(var(--sill) - var(--tray-height)));
+  }
+}
+@media (max-height: 539px) {
+  main {
+    --tray-height: 96px;
+  }
+  .dropHint {
+    line-height: 46px;
+  }
 }
 .sceneChoices {
   display: grid;
@@ -811,6 +851,48 @@ main[data-scene='forest'] {
     display: none;
   }
   .tools {
-    right: 6px;
+    right: max(6px, env(safe-area-inset-right));
+  }
+}
+
+.table {
+  -webkit-touch-callout: none;
+}
+dialog {
+  max-height: calc(
+    100dvh - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom))
+  );
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:not(.finish) {
+    animation: arrive 0.21s ease-out;
+  }
+  .print,
+  .size.pill,
+  .toolbar {
+    transition:
+      opacity 0.3s ease,
+      transform 0.18s ease,
+      background 0.15s;
+  }
+}
+.table[data-dragging] ~ :is(.print, .toolbar, .size) {
+  opacity: 0.25;
+}
+@media (prefers-reduced-motion: reduce) {
+  .countdown {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .table:not([data-dragging]) ~ :is(.print, .toolbar, .size):not(:hover, :focus-within) {
+    animation: soften 0.8s ease 5s forwards;
+  }
+  @keyframes soften {
+    to {
+      opacity: 0.78;
+    }
   }
 }

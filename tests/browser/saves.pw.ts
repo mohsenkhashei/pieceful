@@ -206,3 +206,46 @@ test('daily puzzle compares the same cut across accounts, with separate rankings
     }
   }
 })
+
+test('a pinch starting on a Hard piece keeps it in the tray and zoom survives rotation', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  })
+  await page.goto('http://localhost:3100')
+  await button(page, 'Porsche 911').tap()
+  await button(page, 'Hard · rotated').tap()
+  await button(page, 'Challenge').tap()
+  await button(page, 'Start puzzle').tap()
+  await expect(page.locator('.table canvas')).toBeVisible()
+  await button(page, 'Edges').tap()
+  const dock = page.locator('.dock')
+  await expect(dock).toContainText('26 pieces')
+  const box = (await dock.boundingBox())!
+  const first = { x: box.x + 45, y: box.y + 79 }
+  const client = await page.context().newCDPSession(page)
+  const initial = await savedTable(page)
+  for (const dx of [90, 180]) {
+    await client.send('Input.dispatchTouchEvent', {
+      type: dx === 90 ? 'touchStart' : 'touchMove',
+      touchPoints: [first, { x: first.x + dx, y: first.y }],
+    })
+  }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(page.locator('output')).toHaveText('200%')
+  await page.setViewportSize({ width: 667, height: 375 })
+  await expect(dock).toContainText('26 pieces')
+  await expect.poll(async () => (await savedTable(page)).camera.zoom).toBeCloseTo(2)
+  const after = await savedTable(page)
+  expect(after.puzzle).toEqual(initial.puzzle)
+  expect(after.session.moves).toBe(0)
+  await button(page, 'Close tray').tap()
+  await expect(page.locator('output')).toHaveText('200%')
+  await page.reload()
+  await expect(page.locator('output')).toHaveText('200%')
+  await page.close()
+})
