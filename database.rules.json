@@ -6,6 +6,24 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.isString() && newData.val().length <= 2000000"
       }
+    },
+    "boards": {
+      "$board": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && $board.matches(/^(all|[0-9]{4}-[0-9]{2}-[0-9]{2})-[a-z0-9-]{1,80}-(50|100|200|500|1000)-(easy|hard)$/)",
+          ".validate": "newData.hasChildren(['ms','score']) && (!data.exists() || ($board.beginsWith('all-') ? newData.child('score').val() > data.child('score').val() || (newData.child('score').val() === data.child('score').val() && newData.child('ms').val() <= data.child('ms').val()) : newData.child('ms').val() < data.child('ms').val() || (newData.child('ms').val() === data.child('ms').val() && newData.child('score').val() >= data.child('score').val())))",
+          "ms": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 31536000000 && newData.val() % 1 === 0"
+          },
+          "score": {
+            ".validate": "newData.isNumber() && newData.val() >= 500 && newData.val() <= 20000 && newData.val() % 1 === 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

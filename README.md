@@ -1,6 +1,6 @@
 # Pieceful
 
-Milestone 5 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 31 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
+Milestone 6 is a jigsaw table built with Next.js, TypeScript and PixiJS WebGL. The gallery includes the original Amalfi Coast illustration and 36 photos. The pictures, scenes and tabletop are bundled locally. Your current table and progress save locally, with optional Firebase account sync.
 
 ## Run locally
 
@@ -33,9 +33,9 @@ A new account copies your guest profile if it has no saved table. Signing out re
 
 ## Pictures and attribution
 
-Photos come from the [Wikimedia Commons API](https://commons.wikimedia.org/wiki/Special:ApiHelp/query%2Bimageinfo). [gallery.json](src/app/gallery.json) records the photographer, source file and license for each photo. Setup, peek and completion display the credits. Each cropped WebP, thumbnail and corresponding puzzle image is distributed under the license linked for that picture. The linked Commons file pages include original titles and attribution details.
+The six car photos come from [Unsplash](https://unsplash.com/license). The other photos come from the [Wikimedia Commons API](https://commons.wikimedia.org/wiki/Special:ApiHelp/query%2Bimageinfo). [gallery.json](src/app/gallery.json) records the photographer, source file and license for each photo. Setup, peek and completion display the credits. Each cropped WebP, thumbnail and corresponding puzzle image is distributed under the license linked for that picture. The linked Commons file pages include original titles and attribution details.
 
-To add a photo, crop it to 3∶2, export a 1536 × 1024 WebP and a matching 480 × 320 thumbnail in `public/gallery/`, then copy a photo entry in `src/app/gallery.json`. Set a unique title and file paths, an existing category, photographer, Commons source URL, license name and license URL. Rebuild and run the gallery test. Only the selected puzzle needs the full image during normal play.
+To add a photo, crop it to 3∶2, export a 1536 × 1024 WebP and a matching 480 × 320 thumbnail in `public/gallery/`, then copy a photo entry in `src/app/gallery.json`. Set a unique title and file paths, an existing category, photographer, source URL, license name and license URL. Use a unique lowercase filename with letters, digits and hyphens. Nature photos include a `detail` rating of Easy, Medium or Hard, independent of piece rotation. Keep them in increasing order of visual complexity. Move retired pictures to [archive.json](src/app/archive.json) and keep their files so earlier saves and collections still open. Rebuild and run the gallery test. Only the selected puzzle needs the full image during normal play.
 
 ## Table controls
 
@@ -64,7 +64,13 @@ After the final snap, the picture settles and the results open. **View puzzle** 
 - **No peek** awards two points per piece if you never opened the full picture during play. Opening the same picture in the gallery also counts as a peek.
 - **Streak** awards three points for every move after the first in the longest run of moves that each set a new high for placed pieces. Lifting and replacing the same piece cannot extend a streak.
 
-Time does not affect points. Leaderboards are planned for Milestone 6.
+## Daily puzzles and leaderboards
+
+Choose **Daily puzzle** in the All gallery. The UTC day determines the picture and cut for everyone on this build. Choose any size and rotation. Both modes count toward the streak when finished by midnight UTC. Replays count once per day. Loading yesterday's table keeps its original date. **My progress → Awards** shows your current and best streaks plus six achievements.
+
+Choose **Challenge** in setup to see the top five and your own rank. Regular boards rank by points, then fastest time. Daily boards rank by time, then points. Each combination of picture, size and rotation has its own board. On-time daily Challenges enter both boards. A player keeps one best result on each. Finish in Challenge to compare times with other players. With the emulators running, try the same daily settings using another fictional account in a private browser window.
+
+Guests can read the rankings. Signing in syncs Challenge results, including those copied into a new account. Public board entries contain a Firebase user ID, score and elapsed milliseconds. The UI derives a nickname from the ID. Profiles remain private. Older saves without scores retain their personal best times. Rules check ownership, format, ranges and improvements. Scores and clocks are client-reported. Use trusted score verification before running a competitive event.
 
 ## Test
 
@@ -74,9 +80,9 @@ npm run build
 npm run test:browser
 ```
 
-With the emulators running and the build configured for local test accounts, run `NEXT_PUBLIC_FIREBASE_EMULATORS=1 npm run test:browser` to include the account test. It copies guest progress, takes a browser offline, checks the synced table in a second browser and verifies sign-out. Other tests cover reloading after a group join, reopening a named tray, closing and reopening a tab, timer restoration and counting a completed puzzle once.
+With the emulators running and the build configured for local test accounts, run `NEXT_PUBLIC_FIREBASE_EMULATORS=1 npm run test:browser` to include the account tests. The daily test finishes the same puzzle under two accounts and checks time comparison, rankings and awards. The sync test copies guest progress, takes a browser offline, checks the synced table in a second browser and verifies sign-out. Other tests cover reloading after a group join, reopening a named tray, closing and reopening a tab, timer restoration and counting a completed puzzle once.
 
-The Playwright suite needs Google Chrome with WebGL 2 and hardware acceleration. It starts or reuses the production server on port 3100. Restart any existing server after rebuilding. The suite decodes every picture and thumbnail, checks filters, modes and switching pictures, assembles all 50 pieces in Challenge, verifies the score with and without a peek, checks group placement, tray moves, lifting placed pieces, timed photo previews, rotation, pinch zoom, scene animation, sound switches and the finish screen, then runs a 1,000-piece benchmark. Screenshots go to `test-results/`.
+The Playwright suite needs Google Chrome with WebGL 2 and hardware acceleration. It starts or reuses the production server on port 3100. Restart any existing server after rebuilding. The suite decodes every picture and thumbnail, checks the UTC rollover, filters, modes and switching pictures, assembles all 50 pieces in Challenge, verifies the score with and without a peek, checks group placement, tray moves, lifting placed pieces, timed photo previews, rotation, pinch zoom, scene animation, sound switches and the finish screen, then runs a 1,000-piece benchmark. Screenshots go to `test-results/`.
 
 Each benchmark drives continuous pointer or wheel events, warms up for half a second, then samples five seconds of animation frames with WebGL draw submissions. The console shows FPS, 95th percentile frame interval and intervals over 25 ms. The regression check requires over 55 FPS on the test machine. The goal is 60 FPS. Both viewport sizes use the host GPU. Physical Android performance requires separate device testing.
 

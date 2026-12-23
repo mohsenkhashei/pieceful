@@ -36,6 +36,9 @@ import type { TableState, start } from '../engine/table'
 import type { TrayState } from '../engine/trays'
 
 import pictures from './gallery.json'
+import archive from './archive.json'
+import { boardKey, dayNumber } from '../saves/challenge'
+import { Leaderboard } from './Leaderboard'
 import { configured, Library } from '../saves/library'
 import { Progress } from './Progress'
 
@@ -45,13 +48,14 @@ type GameState = GameOptions & { id: string; seed: number; session: Session; sav
 function restore(library: Library): GameState | undefined {
   const { table, plays } = library.profile
   if (!table) return
-  const { id, src, size, mode, hard, seed } = plays[table.id]
-  const picture = pictures.find((pic) => pic.src === src)
+  const { id, src, size, mode, hard, seed, daily } = plays[table.id]
+  const picture = [...pictures, ...archive].find((pic) => pic.src === src)
   if (!picture) return
   return {
     picture,
     id,
     seed,
+    daily,
     size,
     mode,
     hard,
@@ -172,6 +176,7 @@ function Game({ library }: { library: Library }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [zoom, setZoom] = useState(100)
   const [placed, setPlaced] = useState(0)
+  const [day, setDay] = useState<string>()
   const [selected, setSelected] = useState<Picture>()
   const [browsing, setBrowsing] = useState(!game)
   const challenge = game?.mode === 'Challenge'
@@ -189,7 +194,7 @@ function Game({ library }: { library: Library }) {
     const controller = new AbortController()
     const signal = controller.signal
     async function init(options: GameState) {
-      const { id, seed, picture, hard, mode, size } = options
+      const { id, seed, picture, hard, mode, size, daily } = options
       const engine = await import('../engine/table')
       if (signal.aborted) return
       const instance = await engine.start(
@@ -198,7 +203,7 @@ function Game({ library }: { library: Library }) {
           ...options,
           onSave: (snapshot, edited, closing) =>
             library.save(
-              { id, seed, src: picture.src, hard, mode, size },
+              { id, seed, src: picture.src, hard, mode, size, daily },
               snapshot,
               edited,
               closing,
@@ -272,7 +277,9 @@ function Game({ library }: { library: Library }) {
       ...options,
       id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
       session: new Session(),
-      seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      seed: options.daily
+        ? dayNumber(options.daily)
+        : crypto.getRandomValues(new Uint32Array(1))[0],
     })
   }
   return (
@@ -331,7 +338,11 @@ function Game({ library }: { library: Library }) {
       {browsing && (
         <Gallery
           resume={game ? () => setBrowsing(false) : undefined}
-          choose={(picture) => show('setup', picture)}
+          library={library}
+          choose={(picture, daily) => {
+            setDay(daily)
+            show('setup', picture)
+          }}
         />
       )}
       {game && (
@@ -481,8 +492,10 @@ function Game({ library }: { library: Library }) {
           panel === 'progress' ? 'journal' : panel === 'peek' && game ? 'picture peek' : panel
         }
         onClose={() => {
+          if (dialog.current?.open) return
           clearTimeout(timer.current)
           setSelected(undefined)
+          setPanel('help')
         }}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close()
@@ -498,6 +511,8 @@ function Game({ library }: { library: Library }) {
             <Setup
               key={selected.src}
               picture={selected}
+              daily={day}
+              library={library}
               playing={!!game && placed < game.size}
               start={restart}
             />
@@ -576,7 +591,19 @@ function Game({ library }: { library: Library }) {
                     Efficiency +{result.efficiency} · No peek +{result.noPeek} · Best streak of{' '}
                     {result.bestStreak} +{result.streakBonus}
                   </p>
+                  <Leaderboard
+                    library={library}
+                    board={boardKey({ ...game, src: game.picture.src })}
+                    time={library.profile.plays[game.id]?.finished}
+                  />
                 </>
+              )}
+              {game.daily && (
+                <p className="hint">
+                  {library.profile.plays[game.id]?.onTime
+                    ? 'Daily puzzle complete · Streak saved'
+                    : 'Finished after midnight UTC · Saved to your collection'}
+                </p>
               )}
               <Credit picture={game.picture} />
               <button className="start" onClick={() => dialog.current?.close()}>

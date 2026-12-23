@@ -1,3 +1,4 @@
+import { compare, personalBests, type Entry } from './challenge'
 import { initializeApp } from '@firebase/app'
 import {
   getAuth,
@@ -7,7 +8,14 @@ import {
   signInWithPopup,
   signOut,
 } from '@firebase/auth'
-import { getDatabase, connectDatabaseEmulator, ref, runTransaction, get } from '@firebase/database'
+import {
+  getDatabase,
+  connectDatabaseEmulator,
+  ref,
+  runTransaction,
+  get,
+  onValue,
+} from '@firebase/database'
 import { merge, readProfile, type Profile } from './profile'
 
 const demo = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === '1'
@@ -58,5 +66,34 @@ export async function sync(uid: string, local: Profile) {
     },
     { applyLocally: false },
   )
-  return decode(result.snapshot.val())
+  const profile = decode(result.snapshot.val())
+  await publish(uid, profile)
+  return profile
+}
+
+export function leaders(key: string, update: (rows: Record<string, Entry> | null) => void) {
+  return onValue(
+    ref(db, 'boards/' + key),
+    (snapshot) => update(snapshot.val() ?? {}),
+    () => update(null),
+  )
+}
+
+const published = new Map<string, Entry>()
+async function publish(uid: string, profile: Profile) {
+  for (const [key, entry] of personalBests(profile)) {
+    const path = 'boards/' + key + '/' + uid
+    const daily = !key.startsWith('all-')
+    const known = published.get(path)
+    if (known && compare(entry, known, daily) >= 0) continue
+    if (auth.currentUser?.uid !== uid) return
+    await runTransaction(
+      ref(db, path),
+      (old: Entry | null) => {
+        if (!old || compare(entry, old, daily) < 0) return entry
+      },
+      { applyLocally: false },
+    )
+    published.set(path, entry)
+  }
 }

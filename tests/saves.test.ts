@@ -1,3 +1,4 @@
+import { boardKey, dailyStreak, personalBests } from '../src/saves/challenge'
 import { it, expect } from 'vitest'
 import { Puzzle, cut, turnAround } from '../src/engine/puzzle'
 import { Session } from '../src/engine/session'
@@ -82,4 +83,48 @@ it('retains finishes across devices, ignores clock-only writes and counts a solv
   expect(stats.best[0].finished).toBe(3450)
   expect(stats.seconds).toBe(9)
   expect(stats.nextSize).toBe(100)
+})
+
+it('keeps the first finish, separates board rankings and ignores late daily results', () => {
+  const { play, state } = sample()
+  state.puzzle.fixed = state.order
+  const day = '2026-12-21'
+  const daily = { ...play, daily: day }
+  const first = checkpoint(empty(), daily, state, true, Date.parse(day))
+  const changed = checkpoint(
+    first,
+    daily,
+    { ...state, session: { ...state.session, peeked: false } },
+    true,
+    Date.parse(day),
+  )
+  expect(changed.plays.one.clean).toBe(false)
+  const profile = merge(first, changed)
+  const better = { ...profile.plays.one, score: 950, finished: 5000, id: 'two' }
+  profile.plays.two = better
+  profile.plays.three = { ...better, hard: false, id: 'three', onTime: false }
+  profile.plays.four = { ...better, mode: 'Relax', size: 500, id: 'four' }
+  const best = personalBests(profile)
+  expect(best.size).toBe(3)
+  expect(best.get(boardKey(play))).toEqual({ score: 950, ms: 5000 })
+  expect(best.get(boardKey(daily))?.ms).toBe(3450)
+  expect(best.has(boardKey({ ...daily, hard: false }))).toBe(false)
+})
+
+it('counts consecutive UTC daily finishes once per day and retains a best streak across gaps', () => {
+  const { play, state } = sample()
+  state.puzzle.fixed = state.order
+  let profile = empty()
+  for (const day of [20, 21, 21, 22, 24]) {
+    const daily = '2026-12-' + day
+    profile = checkpoint(
+      profile,
+      { ...play, daily, id: daily + '-' + Object.keys(profile.plays).length },
+      state,
+      true,
+      Date.parse(daily),
+    )
+  }
+  expect(dailyStreak(profile, '2026-12-25')).toEqual({ current: 1, best: 3 })
+  expect(dailyStreak(profile, '2026-12-26')).toEqual({ current: 0, best: 3 })
 })

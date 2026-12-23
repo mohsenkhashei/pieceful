@@ -1,5 +1,6 @@
 import { sizes, type Size } from '../engine/puzzle'
-import type { Mode } from '../engine/session'
+import { utcDay } from './challenge'
+import { Session, type Mode } from '../engine/session'
 import type { TableState } from '../engine/table'
 
 export type Play = {
@@ -9,8 +10,15 @@ export type Play = {
   mode: Mode
   hard: boolean
   seed: number
+  daily?: string
 }
-type RecordOfPlay = Play & { elapsed: number; finished?: number }
+type RecordOfPlay = Play & {
+  elapsed: number
+  finished?: number
+  score?: number
+  onTime?: boolean
+  clean?: boolean
+}
 export type Profile = {
   version: 1
   plays: Record<string, RecordOfPlay>
@@ -27,10 +35,15 @@ export function checkpoint(
   now: number,
 ): Profile {
   const previous = profile.plays[play.id]
-  const finished =
-    previous?.finished ??
-    (state.puzzle.fixed.length === play.size ? state.session.elapsed : undefined)
-  const record = { ...play, elapsed: state.session.elapsed, finished }
+  const record: RecordOfPlay = { ...previous, ...play, elapsed: state.session.elapsed }
+  if (previous?.finished == null && state.puzzle.fixed.length === play.size) {
+    record.finished = state.session.elapsed
+    if (play.daily) record.onTime = play.daily === utcDay(now)
+    if (play.mode === 'Challenge') {
+      record.score = new Session(state.session).finish(play.size, 0).score
+      record.clean = !state.session.peeked
+    }
+  }
   return {
     version: 1,
     plays: { ...profile.plays, [play.id]: record },
@@ -44,9 +57,8 @@ export function merge(a: Profile, b: Profile): Profile {
   for (const [id, play] of Object.entries(b.plays)) {
     const other = plays[id]
     plays[id] = {
-      ...play,
+      ...(other?.finished != null ? other : play),
       elapsed: Math.max(play.elapsed, other?.elapsed ?? 0),
-      finished: other?.finished ?? play.finished,
     }
   }
   const left = a.table,
@@ -73,7 +85,10 @@ export function readProfile(data: unknown): Profile {
       typeof play.src !== 'string' ||
       !Number.isFinite(play.elapsed) ||
       play.elapsed < 0 ||
-      (play.finished != null && !Number.isFinite(play.finished))
+      (play.finished != null && (!Number.isFinite(play.finished) || play.finished < 0)) ||
+      (play.score != null &&
+        (!Number.isSafeInteger(play.score) || play.score < 0 || play.score > play.size * 20)) ||
+      (play.daily != null && !/^\d{4}-\d{2}-\d{2}$/.test(play.daily))
     )
       throw Error('Invalid play record')
   }

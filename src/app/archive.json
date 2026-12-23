@@ -1,0 +1,72 @@
+[
+  {
+    "title": "Havana Red",
+    "category": "Cars",
+    "src": "/gallery/havana-red.webp",
+    "thumb": "/gallery/havana-red-small.webp",
+    "author": "Dudva",
+    "source": "https://commons.wikimedia.org/wiki/File:Classic_car_in_Havana.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  {
+    "title": "Mint Camper",
+    "category": "Cars",
+    "src": "/gallery/mint-camper.webp",
+    "thumb": "/gallery/mint-camper-small.webp",
+    "author": "allen watkin",
+    "source": "https://commons.wikimedia.org/wiki/File:VW_Camper_van_(1250166268).jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "title": "Model A",
+    "category": "Cars",
+    "src": "/gallery/model-a.webp",
+    "thumb": "/gallery/model-a-small.webp",
+    "author": "Richard Smith",
+    "source": "https://commons.wikimedia.org/wiki/File:1928_Model_A_Ford.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "title": "Race Day",
+    "category": "Cars",
+    "src": "/gallery/race-day.webp",
+    "thumb": "/gallery/race-day-small.webp",
+    "author": "John Chapman",
+    "source": "https://commons.wikimedia.org/wiki/File:Signatech_Alpine_A470_Negrao_Silverstone_2018_Village_apex.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Blue Racer",
+    "category": "Cars",
+    "src": "/gallery/blue-racer.webp",
+    "thumb": "/gallery/blue-racer-small.webp",
+    "author": "Dwxn",
+    "source": "https://commons.wikimedia.org/wiki/File:Malta_Classic_Car_Museum_20231205_162720.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Trinidad",
+    "category": "Cars",
+    "src": "/gallery/trinidad.webp",
+    "thumb": "/gallery/trinidad-small.webp",
+    "author": "Elemaki",
+    "source": "https://commons.wikimedia.org/wiki/File:02.Trinidad_(59).JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "title": "Dales Walk",
+    "category": "Nature",
+    "src": "/gallery/dales-walk.webp",
+    "thumb": "/gallery/dales-walk-small.webp",
+    "author": "Kreuzschnabel",
+    "source": "https://commons.wikimedia.org/wiki/File:2013_Cogden_Bridge.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  }
+]

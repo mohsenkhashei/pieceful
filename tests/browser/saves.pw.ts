@@ -1,3 +1,6 @@
+import { cut, WIDTH, HEIGHT } from '../../src/engine/puzzle'
+import { fit, scatter } from '../../src/engine/layout'
+import { boardKey, dayNumber } from '../../src/saves/challenge'
 import type { Profile } from '../../src/saves/profile'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -29,7 +32,7 @@ test('guest table survives closing the tab including tray page, zoom, outlines a
   context,
 }) => {
   await page.goto('/')
-  await button(page, 'Havana Red').click()
+  await button(page, 'Classic Mustang').click()
   await button(page, 'Hard · rotated').click()
   await button(page, 'Challenge').click()
   await button(page, 'Start puzzle').click()
@@ -52,7 +55,7 @@ test('guest table survives closing the tab including tray page, zoom, outlines a
   const next = await context.newPage()
   await page.close()
   await next.goto('/')
-  await expect(next.getByLabel('Havana Red puzzle table')).toBeVisible()
+  await expect(next.getByLabel('Classic Mustang puzzle table')).toBeVisible()
   await expect(next.locator('.stats time')).not.toHaveText('00:00')
   await expect(next.locator('.dock')).toContainText('2/3')
   await expect(next.locator('output')).toHaveText('125%')
@@ -119,4 +122,87 @@ test('Firebase emulators copy a guest game, sync to a fresh device and isolate g
   await expect(second.getByRole('heading', { name: 'Puzzle gallery' })).toBeVisible()
   await expect(second.locator('.table canvas')).toHaveCount(0)
   await second.close()
+})
+
+test('daily puzzle compares the same cut across accounts, with separate rankings and private awards', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.skip(process.env.NEXT_PUBLIC_FIREBASE_EMULATORS !== '1', 'Requires local emulators')
+  test.setTimeout(60000)
+  const second = await browser.newPage()
+  let src = ''
+  let daily = ''
+  for (const player of [page, second]) {
+    await player.setViewportSize({ width: 1440, height: 900 })
+    await player.goto('http://localhost:3100')
+    await signIn(player, 'daily-' + Date.now() + '@example.test', true)
+    await button(player, 'Daily puzzle').click()
+    const image = await player.locator('.selection img').getAttribute('src')
+    if (player === page) {
+      src = image!
+      daily = (await player.locator('.daily time').getAttribute('datetime'))!
+    }
+    expect(image).toBe(src)
+    await expect(button(player, 'Challenge')).toHaveAttribute('aria-pressed', 'true')
+    if (player === second) await expect(player.locator('.ranking li').first()).toBeVisible()
+    await button(player, 'Start puzzle').click()
+    await expect(player.locator('.table canvas')).toBeVisible()
+    const { width, height, y: top } = (await player.locator('.table canvas').boundingBox())!
+    const seed = dayNumber(daily)
+    const layout = cut(50, seed),
+      scale = fit(width, height)
+    const initial = scatter(layout, seed ^ 751, width, height)
+    for (let id = 49; id >= 0; id--) {
+      const x = width / 2 + (layout.pieces[id].x + layout.w / 2 - WIDTH / 2) * scale
+      const y = top + height / 2 + (layout.pieces[id].y + layout.h / 2 - HEIGHT / 2) * scale
+      await player.mouse.move(x + initial[id].x * scale, y + initial[id].y * scale)
+      await player.mouse.down()
+      await player.mouse.move(x, y)
+      await player.mouse.up()
+    }
+    await expect(player.locator('.ranking .mine')).toContainText('You', { timeout: 9500 })
+    if (player === second)
+      await expect(player.locator('.ranking')).toContainText('fastest other player')
+    await button(player, 'View puzzle').click()
+    await button(player, 'My progress').click()
+    await button(player, 'Awards').click()
+    await expect(player.locator('.awards')).toContainText('Daily streak · 1 day')
+    await expect(player.locator('.earned')).toHaveCount(3)
+    await player.keyboard.press('Escape')
+    await button(player, 'Puzzle gallery').click()
+    await expect(player.locator('.daily')).toContainText('Play again')
+    await button(player, 'Daily puzzle').click()
+    await button(player, '100').click()
+    await expect(player.locator('.ranking .mine')).toHaveCount(0)
+    await player.keyboard.press('Escape')
+  }
+  for (const player of [page, second]) {
+    const uid = await player.evaluate(
+      async () =>
+        new Promise<string>((resolve, reject) => {
+          const db = indexedDB.open('pieceful')
+          db.onsuccess = () => {
+            const keys = db.result.transaction('profiles').objectStore('profiles').getAllKeys()
+            keys.onsuccess = () =>
+              resolve(String(keys.result.find((k) => String(k).startsWith('demo:'))).slice(5))
+            keys.onerror = reject
+          }
+        }),
+    )
+    expect(uid).toMatch(/^[A-Za-z0-9_-]{15,}$/)
+    await player.close()
+    for (const date of [daily, undefined]) {
+      const key = boardKey({ daily: date, src, hard: false, size: 50 })
+      const url =
+        'http://127.0.0.1:9000/boards/' + key + '/' + uid + '.json?ns=demo-pieceful-default-rtdb'
+      const row = await (await request.get(url)).json()
+      expect(Object.keys(row).sort()).toEqual(['ms', 'score'])
+      expect((await request.delete(url)).status()).toBe(401)
+      expect((await request.delete(url, { headers: { Authorization: 'Bearer owner' } })).ok()).toBe(
+        true,
+      )
+    }
+  }
 })

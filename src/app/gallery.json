@@ -14,7 +14,8 @@
     "author": "Rbrechko",
     "source": "https://commons.wikimedia.org/wiki/File:21-224-5054_NNP_Synevyr_RB_18.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Easy"
   },
   {
     "title": "Little Lynx",
@@ -27,14 +28,14 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   {
-    "title": "Havana Red",
+    "title": "Lamborghini Aventador",
+    "src": "/gallery/aventador.webp",
+    "thumb": "/gallery/aventador-small.webp",
     "category": "Cars",
-    "src": "/gallery/havana-red.webp",
-    "thumb": "/gallery/havana-red-small.webp",
-    "author": "Dudva",
-    "source": "https://commons.wikimedia.org/wiki/File:Classic_car_in_Havana.jpg",
-    "license": "CC0",
-    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+    "author": "Kevin Bhagat",
+    "source": "https://unsplash.com/photos/orange-sports-car-on-roadway-3cLpiv8h5so",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license"
   },
   {
     "title": "Paris Café",
@@ -67,24 +68,25 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "title": "Fern Falls",
+    "title": "Silk Dunes",
     "category": "Nature",
-    "src": "/gallery/fern-falls.webp",
-    "thumb": "/gallery/fern-falls-small.webp",
-    "author": "Dietmar Rabich",
-    "source": "https://commons.wikimedia.org/wiki/File:Beech_Forest_(AU),_Great_Otway_National_Park,_Beauchamp_Falls_--_2019_--_1271.jpg",
+    "src": "/gallery/silk-dunes.webp",
+    "thumb": "/gallery/silk-dunes-small.webp",
+    "author": "Ellebedeva",
+    "source": "https://commons.wikimedia.org/wiki/File:Chara_Sands_before_it_rains_-_Kalarsky_District,_Zabaykalsky_Krai,_Siberia.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Easy"
   },
   {
-    "title": "Mint Camper",
+    "title": "Mercedes-AMG G 63",
+    "src": "/gallery/g-63.webp",
+    "thumb": "/gallery/g-63-small.webp",
     "category": "Cars",
-    "src": "/gallery/mint-camper.webp",
-    "thumb": "/gallery/mint-camper-small.webp",
-    "author": "allen watkin",
-    "source": "https://commons.wikimedia.org/wiki/File:VW_Camper_van_(1250166268).jpg",
-    "license": "CC BY-SA 2.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+    "author": "D Panyukov",
+    "source": "https://unsplash.com/photos/black-suv-before-snowy-mountains-xZJ6uV5F4_k",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license"
   },
   {
     "title": "Moon Gate",
@@ -124,7 +126,8 @@
     "author": "Hansueli Krapf",
     "source": "https://commons.wikimedia.org/wiki/File:2011-08-01_10-31-42_Switzerland_Segl-Maria.jpg",
     "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "detail": "Easy"
   },
   {
     "title": "Pine Cabin",
@@ -137,14 +140,14 @@
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
   },
   {
-    "title": "Model A",
+    "title": "Classic Mustang",
+    "src": "/gallery/classic-mustang.webp",
+    "thumb": "/gallery/classic-mustang-small.webp",
     "category": "Cars",
-    "src": "/gallery/model-a.webp",
-    "thumb": "/gallery/model-a-small.webp",
-    "author": "Richard Smith",
-    "source": "https://commons.wikimedia.org/wiki/File:1928_Model_A_Ford.jpg",
-    "license": "CC BY 2.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+    "author": "Jakob Owens",
+    "source": "https://unsplash.com/photos/red-vintage-ford-mustang-in-forest-U_2kP7bkFKw",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license"
   },
   {
     "title": "Canal Bridge",
@@ -167,24 +170,25 @@
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   {
-    "title": "Maple Pond",
+    "title": "Snow Train",
     "category": "Nature",
-    "src": "/gallery/maple-pond.webp",
-    "thumb": "/gallery/maple-pond-small.webp",
-    "author": "King of Hearts",
-    "source": "https://commons.wikimedia.org/wiki/File:Portland_Japanese_Garden_October_2019_005.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "src": "/gallery/snow-train.webp",
+    "thumb": "/gallery/snow-train-small.webp",
+    "author": "Kabelleger / David Gubler",
+    "source": "https://commons.wikimedia.org/wiki/File:AB_BDe_4-4_Jakobsbad_-_Urn%C3%A4sch.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "detail": "Easy"
   },
   {
-    "title": "Race Day",
+    "title": "Porsche 911",
+    "src": "/gallery/porsche-911.webp",
+    "thumb": "/gallery/porsche-911-small.webp",
     "category": "Cars",
-    "src": "/gallery/race-day.webp",
-    "thumb": "/gallery/race-day-small.webp",
-    "author": "John Chapman",
-    "source": "https://commons.wikimedia.org/wiki/File:Signatech_Alpine_A470_Negrao_Silverstone_2018_Village_apex.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "author": "nader saremi",
+    "source": "https://unsplash.com/photos/a-dark-grey-porsche-drives-on-a-winding-mountain-road-xloGE5p3qws",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license"
   },
   {
     "title": "Apple Cake",
@@ -207,14 +211,15 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
   },
   {
-    "title": "Forest Brook",
+    "title": "Above the Clouds",
     "category": "Nature",
-    "src": "/gallery/forest-brook.webp",
-    "thumb": "/gallery/forest-brook-small.webp",
-    "author": "Eric Kilby",
-    "source": "https://commons.wikimedia.org/wiki/File:Birks_of_Aberfeldy_(55085667062).jpg",
+    "src": "/gallery/above-the-clouds.webp",
+    "thumb": "/gallery/above-the-clouds-small.webp",
+    "author": "Dmytro Balkhovitin",
+    "source": "https://commons.wikimedia.org/wiki/File:Crimea,_Ai-Petri,_low_clouds.jpg",
     "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Medium"
   },
   {
     "title": "Reef Life",
@@ -237,14 +242,14 @@
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
   },
   {
-    "title": "Blue Racer",
+    "title": "Bugatti Chiron",
+    "src": "/gallery/chiron.webp",
+    "thumb": "/gallery/chiron-small.webp",
     "category": "Cars",
-    "src": "/gallery/blue-racer.webp",
-    "thumb": "/gallery/blue-racer-small.webp",
-    "author": "Dwxn",
-    "source": "https://commons.wikimedia.org/wiki/File:Malta_Classic_Car_Museum_20231205_162720.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+    "author": "Edoardo Giudici Saraval",
+    "source": "https://unsplash.com/photos/silver-luxury-sports-car-parked-in-a-lot-QwyQj3FS1JU",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license"
   },
   {
     "title": "Old Warsaw",
@@ -257,14 +262,15 @@
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
   },
   {
-    "title": "Snow Train",
+    "title": "Mist & Scarlet",
     "category": "Nature",
-    "src": "/gallery/snow-train.webp",
-    "thumb": "/gallery/snow-train-small.webp",
-    "author": "Kabelleger / David Gubler",
-    "source": "https://commons.wikimedia.org/wiki/File:AB_BDe_4-4_Jakobsbad_-_Urn%C3%A4sch.jpg",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "src": "/gallery/mist-scarlet.webp",
+    "thumb": "/gallery/mist-scarlet-small.webp",
+    "author": "Timothy A. Gonsalves",
+    "source": "https://commons.wikimedia.org/wiki/File:Coral_Tree_Monsoon_Mallalli_Falls_Hassan_Jun24_A7CR_01575.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Medium"
   },
   {
     "title": "The Herd",
@@ -287,14 +293,14 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "title": "Trinidad",
+    "title": "Porsche 911 GT3 RS",
+    "src": "/gallery/gt3-rs.webp",
+    "thumb": "/gallery/gt3-rs-small.webp",
     "category": "Cars",
-    "src": "/gallery/trinidad.webp",
-    "thumb": "/gallery/trinidad-small.webp",
-    "author": "Elemaki",
-    "source": "https://commons.wikimedia.org/wiki/File:02.Trinidad_(59).JPG",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "author": "Pavel Keyzik",
+    "source": "https://unsplash.com/photos/a-yellow-sports-car-parked-in-front-of-a-building-lWAzPslrano",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license"
   },
   {
     "title": "Casa Ravà",
@@ -307,13 +313,69 @@
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   {
-    "title": "Dales Walk",
+    "title": "Mountain Spires",
     "category": "Nature",
-    "src": "/gallery/dales-walk.webp",
-    "thumb": "/gallery/dales-walk-small.webp",
-    "author": "Kreuzschnabel",
-    "source": "https://commons.wikimedia.org/wiki/File:2013_Cogden_Bridge.jpg",
+    "src": "/gallery/mountain-spires.webp",
+    "thumb": "/gallery/mountain-spires-small.webp",
+    "author": "Carlos Perez Couto",
+    "source": "https://commons.wikimedia.org/wiki/File:Amanhecer_no_Hercules_--.jpg",
     "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "detail": "Medium"
+  },
+  {
+    "title": "Still Waters",
+    "category": "Nature",
+    "src": "/gallery/still-waters.webp",
+    "thumb": "/gallery/still-waters-small.webp",
+    "author": "Ximonic (Simo Räsänen)",
+    "source": "https://commons.wikimedia.org/wiki/File:Afternoon_at_Tennfjorden,_Raftsundet,_Hinn%C3%B8ya,_Norway,_2015_September_(02).jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "detail": "Medium"
+  },
+  {
+    "title": "Amber Avenue",
+    "category": "Nature",
+    "src": "/gallery/amber-avenue.webp",
+    "thumb": "/gallery/amber-avenue-small.webp",
+    "author": "Dietmar Rabich",
+    "source": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_B%C3%B6rnste,_Waldweg_--_2015_--_4649.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Hard"
+  },
+  {
+    "title": "Fern Falls",
+    "category": "Nature",
+    "src": "/gallery/fern-falls.webp",
+    "thumb": "/gallery/fern-falls-small.webp",
+    "author": "Dietmar Rabich",
+    "source": "https://commons.wikimedia.org/wiki/File:Beech_Forest_(AU),_Great_Otway_National_Park,_Beauchamp_Falls_--_2019_--_1271.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Hard"
+  },
+  {
+    "title": "Forest Brook",
+    "category": "Nature",
+    "src": "/gallery/forest-brook.webp",
+    "thumb": "/gallery/forest-brook-small.webp",
+    "author": "Eric Kilby",
+    "source": "https://commons.wikimedia.org/wiki/File:Birks_of_Aberfeldy_(55085667062).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Hard"
+  },
+  {
+    "title": "Maple Pond",
+    "category": "Nature",
+    "src": "/gallery/maple-pond.webp",
+    "thumb": "/gallery/maple-pond-small.webp",
+    "author": "King of Hearts",
+    "source": "https://commons.wikimedia.org/wiki/File:Portland_Japanese_Garden_October_2019_005.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "detail": "Hard"
   }
 ]

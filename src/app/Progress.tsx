@@ -1,14 +1,37 @@
 import { useState } from 'react'
-import { BookOpen, Clock3, CloudCheck, HardDrive, LogOut, Trophy, UserRound } from 'lucide-react'
+import {
+  Award,
+  Check,
+  BookOpen,
+  Clock3,
+  CloudCheck,
+  HardDrive,
+  LogOut,
+  Trophy,
+  UserRound,
+} from 'lucide-react'
 import { timeLabel } from '../engine/session'
 import { progress } from '../saves/profile'
 import { demo, type Library } from '../saves/library'
+import { dailyStreak } from '../saves/challenge'
+import archive from './archive.json'
 import pictures from './gallery.json'
 
 export function Progress({ library }: { library: Library }) {
   const { user, cloud, profile, status } = library
   const { completed, pictures: collection, seconds, nextSize, best } = progress(profile)
-  const [times, setTimes] = useState(false)
+  const [tab, setTab] = useState('Collection')
+  const streak = dailyStreak(profile)
+  const badges = [
+    ['First fit', 'Finish a puzzle', completed.length > 0],
+    ['Morning ritual', 'Finish a daily puzzle on its day', streak.best > 0],
+    ['Three in a row', 'Finish three consecutive daily puzzles', streak.best >= 3],
+    ['From memory', 'Finish a Challenge without a peek', completed.some((p) => p.clean)],
+    ['A new angle', 'Finish a puzzle with rotation', completed.some((p) => p.hard)],
+    ['Patience', 'Finish a puzzle of 500 pieces or more', completed.some((p) => p.size >= 500)],
+  ] as const
+  const catalog = [...pictures, ...archive]
+  const activeCount = collection.filter((src) => pictures.some((p) => p.src === src)).length
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   async function account() {
@@ -67,13 +90,16 @@ export function Progress({ library }: { library: Library }) {
           A new account copies your guest progress. Existing accounts open their own table.
         </p>
       )}
+      {cloud && (
+        <p className="hint">Signed-in Challenge results appear on leaderboards under a nickname.</p>
+      )}
       <div className="totals">
         <div>
           <strong>{completed.length}</strong>Finished
         </div>
         <div>
           <strong>
-            {collection.length} / {pictures.length}
+            {activeCount} / {pictures.length}
           </strong>
           Pictures
         </div>
@@ -82,22 +108,39 @@ export function Progress({ library }: { library: Library }) {
         </div>
       </div>
       <div className="shelfTabs choices">
-        <button aria-pressed={!times} onClick={() => setTimes(false)}>
-          <BookOpen />
-          Collection
-        </button>
-        <button aria-pressed={times} onClick={() => setTimes(true)}>
-          <Clock3 />
-          Best times
-        </button>
+        {['Collection', 'Best times', 'Awards'].map((title, index) => {
+          const Icon = [BookOpen, Clock3, Award][index]
+          return (
+            <button key={title} aria-pressed={tab === title} onClick={() => setTab(title)}>
+              <Icon />
+              {title}
+            </button>
+          )
+        })}
       </div>
-      {!completed.length ? (
+      {tab === 'Awards' ? (
+        <section className="awards" aria-label="Achievements">
+          <p>
+            Daily streak · {streak.current} {streak.current === 1 ? 'day' : 'days'}
+            <span>Best · {streak.best}</span>
+          </p>
+          {badges.map(([title, description, earned]) => (
+            <div key={title} className={earned ? 'earned' : ''}>
+              {earned ? <Check aria-label="Earned" /> : <Award aria-label="Not yet earned" />}
+              <div>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : !completed.length ? (
         <div className="emptyShelf">
           <Trophy />
           <h3>Your first puzzle</h3>
           <p>Finish a puzzle to add its picture and best time here.</p>
         </div>
-      ) : times ? (
+      ) : tab === 'Best times' ? (
         <div className="resultsTable">
           <table>
             <thead>
@@ -111,7 +154,7 @@ export function Progress({ library }: { library: Library }) {
             <tbody>
               {best.map((p) => (
                 <tr key={p.id}>
-                  <td>{pictures.find((pic) => pic.src === p.src)?.title}</td>
+                  <td>{catalog.find((pic) => pic.src === p.src)?.title}</td>
                   <td>{p.size.toLocaleString('en-US')}</td>
                   <td>
                     {p.mode}
@@ -126,7 +169,7 @@ export function Progress({ library }: { library: Library }) {
       ) : (
         <div className="collection">
           {collection.map((src) => {
-            const picture = pictures.find((p) => p.src === src)
+            const picture = catalog.find((p) => p.src === src)
             if (!picture) return null
             const sizes = [
               ...new Set(completed.filter((p) => p.src === src).map((p) => p.size)),
