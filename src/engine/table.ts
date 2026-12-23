@@ -36,6 +36,7 @@ export type TableState = {
 }
 
 type Options = {
+  phone: boolean
   room?: Room
   onPresence: (status: Presence) => void
   onNotice: (message: string) => void
@@ -130,7 +131,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       state.active ? options.dock.offsetHeight : 0,
       toolbar.offsetHeight ? toolbar.offsetTop - host.offsetTop : app.screen.height,
     )
-    base = view.base
+    // On an upright phone, fit the loose pieces on both sides of the frame.
+    base = options.phone ? Math.min(view.base, (app.screen.width * 0.5) / WIDTH) : view.base
     centerY = view.centerY
   })
   const carry = app.stage.addChild(new Container())

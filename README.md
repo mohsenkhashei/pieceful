@@ -43,7 +43,7 @@ The Racing collection includes eight hand-picked 2026 Formula 1, MotoGP, enduran
 
 Drag matching neighbours together, then move the group onto the matching outlines. Drag the table to pan. Pinch, scroll or double-tap to zoom.
 
-- **Focus mode** or F expands the puzzle and hides the window, clock and controls. Use Esc or the top-right X to return. Active trays remain usable. The Challenge timer keeps running.
+- **Focus mode** or F expands the puzzle and hides the window, clock and controls. Phones open puzzles in Focus mode. In portrait, rotate for a wider view or tap **Got it** to keep playing upright. Use Esc or the top-right X to return. Active trays and the phone's shared-table button remain usable. The Challenge timer keeps running.
 - Overlap pieces to build a pile. Pick up the top piece first.
 - **Trays** opens a list of named trays. Create one and drag pieces or groups into the green strip. Drag them out to use them. Closing a tray keeps its contents.
 - **Edges** collects unplaced border pieces, including any groups attached to them. Use the arrows to page through a tray.

@@ -13,6 +13,7 @@ import {
   Orbit,
   Sunset,
   Focus,
+  Smartphone,
   Volume2,
   Music2,
   Check,
@@ -195,16 +196,24 @@ function Game({ library }: { library: Library }) {
   const credit = Object.hasOwn(sceneCredits, scene)
     ? sceneCredits[scene as keyof typeof sceneCredits]
     : undefined
-  const [focus, setFocus] = useState(preferences.focus)
+  const [phone] = useState(
+    () => matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600,
+  )
+  const [focus, setFocus] = useState(phone || preferences.focus)
+  const [rotateHint, setRotateHint] = useState(false)
+  const savedFocus = phone ? preferences.focus : focus
   const [ambient, setAmbient] = useState(preferences.ambient)
   const [effects, setEffects] = useState(preferences.effects)
   useEffect(() => {
     try {
-      localStorage.setItem('pieceful:room', JSON.stringify({ scene, ambient, effects, focus }))
+      localStorage.setItem(
+        'pieceful:room',
+        JSON.stringify({ scene, ambient, effects, focus: savedFocus }),
+      )
     } catch {
       /* Keep playing without preferences. */
     }
-  }, [scene, ambient, effects, focus])
+  }, [scene, ambient, effects, savedFocus])
   const [result, setResult] = useState<Result | undefined>(() =>
     game && game.saved?.puzzle.fixed.length === game.size
       ? game.session.finish(game.size, performance.now())
@@ -251,7 +260,11 @@ function Game({ library }: { library: Library }) {
   const [invite, setInvite] = useState<string>()
   const room = game?.room
   const canInvite = presence === 'Waiting' && !paired
-  const roomLabel = canInvite ? 'Invite a friend' : presence === 'Waiting' ? 'Playing solo' : presence
+  const roomLabel = canInvite
+    ? 'Invite a friend'
+    : presence === 'Waiting'
+      ? 'Playing solo'
+      : presence
   useEffect(() => {
     if (!library.journal.player?.google) return
     function incoming() {
@@ -273,7 +286,22 @@ function Game({ library }: { library: Library }) {
   }, [notice])
   const challenge = game?.mode === 'Challenge'
   const canFocus = !browsing && status === 'ready'
-  const focused = canFocus && focus
+  const focused = focus && (canFocus || (phone && !browsing && status === 'loading'))
+  function openTable() {
+    if (phone) setFocus(true)
+    setBrowsing(false)
+  }
+  useEffect(() => {
+    if (!phone || !canFocus) {
+      setRotateHint(false)
+      return
+    }
+    const portrait = matchMedia('(orientation: portrait)')
+    setRotateHint(portrait.matches)
+    const dismiss = () => setRotateHint(false)
+    portrait.addEventListener('change', dismiss, { once: true })
+    return () => portrait.removeEventListener('change', dismiss)
+  }, [phone, canFocus, game])
   useEffect(() => {
     if (!canFocus) return
     function shortcut(e: KeyboardEvent) {
@@ -305,6 +333,7 @@ function Game({ library }: { library: Library }) {
         host.current!,
         {
           ...options,
+          phone,
           onPresence: (value) => {
             setPresence(value)
             if (value === 'Together') setPaired(true)
@@ -350,7 +379,7 @@ function Game({ library }: { library: Library }) {
       controller.abort()
       table.current = undefined
     }
-  }, [game, library])
+  }, [game, library, phone])
 
   function show(which: Panel, picture?: Picture) {
     if (game && (which === 'peek' || picture === game.picture)) {
@@ -398,24 +427,27 @@ function Game({ library }: { library: Library }) {
     setStatus('loading')
     setResult(undefined)
     setOutline(true)
-    setBrowsing(false)
+    openTable()
     setGame({ ...next, room: next, picture, mode: 'Relax', session: new Session(), pour: next })
     dialog.current.close()
   }
   async function restart(options: GameOptions, together: boolean) {
     if (!library.canStart(options.picture.src)) throw Error('Guest picture limit reached.')
-    const pour = {
-      width: window.innerWidth,
-      height: Math.max(
-        1,
-        window.innerHeight - (document.querySelector<HTMLElement>('.window')?.offsetHeight ?? 0),
-      ),
-    }
+    // Keep the same landscape spread through rotation and server replay.
+    const pour =
+      phone || together
+        ? { width: 1280, height: 740 }
+        : {
+            width: window.innerWidth,
+            height: Math.max(
+              1,
+              window.innerHeight -
+                (document.querySelector<HTMLElement>('.window')?.offsetHeight ?? 0),
+            ),
+          }
     if (together) {
       const { size, mode, hard, picture } = options
-      return enterRoom(
-        await api<Room>('rooms', { src: picture.src, size, mode, hard, width: 1280, height: 740 }),
-      )
+      return enterRoom(await api<Room>('rooms', { src: picture.src, size, mode, hard, ...pour }))
     }
     const run = hosted
       ? await library.journal.start({
@@ -428,7 +460,7 @@ function Game({ library }: { library: Library }) {
         })
       : undefined
     if (!dialog.current?.open) return
-    setBrowsing(false)
+    openTable()
     dialog.current?.close()
     setStatus('loading')
     setZoom(100)
@@ -439,7 +471,7 @@ function Game({ library }: { library: Library }) {
     table.current?.save(false)
     setGame({
       ...options,
-      pour: run ? pour : undefined,
+      pour: run || phone ? pour : undefined,
       id: run?.id ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
       session: new Session(),
       seed:
@@ -448,7 +480,7 @@ function Game({ library }: { library: Library }) {
     })
   }
   return (
-    <main data-scene={scene} data-focus={focused || undefined}>
+    <main data-scene={scene} data-focus={focused || undefined} data-phone={phone || undefined}>
       {!focused && <WindowView scene={scene} />}
       {room ? (
         <button
@@ -537,7 +569,7 @@ function Game({ library }: { library: Library }) {
       {browsing && (
         <Gallery
           tables={() => show('tables')}
-          resume={game ? () => setBrowsing(false) : undefined}
+          resume={game ? openTable : undefined}
           library={library}
           choose={(picture, daily) => {
             setDay(daily)
@@ -550,8 +582,18 @@ function Game({ library }: { library: Library }) {
           <div
             ref={host}
             className="table"
-            onPointerDownCapture={() => sound.current?.activate()}
+            onPointerDownCapture={() => {
+              if (rotateHint) setRotateHint(false)
+              sound.current?.activate()
+            }}
           />
+          {rotateHint && focused && (
+            <div className="rotateHint pill">
+              <Smartphone aria-hidden="true" size={23} />
+              <span role="status">Rotate your phone to landscape for a wider view.</span>
+              <button onClick={() => setRotateHint(false)}>Got it</button>
+            </div>
+          )}
           {status === 'loading' && (
             <div className="notice pill" role="status">
               Pouring pieces…

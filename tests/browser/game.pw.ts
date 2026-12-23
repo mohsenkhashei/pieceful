@@ -109,6 +109,37 @@ test('connect two pieces away from home and place both with one drag', async ({ 
   await expect(page.locator('output')).toHaveText('100%')
 })
 
+test('phone tables open in focus and suggest landscape without blocking play', async ({
+  browser,
+}) => {
+  const portrait = { width: 390, height: 844 }
+  const page = await browser.newPage({ viewport: portrait, isMobile: true, hasTouch: true })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const tip = page.getByText(/Rotate your phone to landscape/)
+  await startPuzzle(page)
+  await expect(button('Exit focus mode')).toBeVisible()
+  await expect(page.locator('.window')).toHaveCount(0)
+  await expect(tip).toBeVisible()
+  await page.screenshot({ path: 'test-results/phone-portrait.png' })
+  const canvas = page.locator('.table canvas')
+  const original = await canvas.elementHandle()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(tip).toHaveCount(0)
+  await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(390)
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true)
+  await page.screenshot({ path: 'test-results/phone-landscape.png' })
+  await page.setViewportSize(portrait)
+  await expect(tip).toHaveCount(0)
+  await button('Exit focus mode').tap()
+  await button('Puzzle gallery').tap()
+  await expect(page.locator('.window')).toBeVisible()
+  await button('Back to table').tap()
+  await button('Got it').tap()
+  await expect(tip).toHaveCount(0)
+  await expect(button('Exit focus mode')).toBeVisible()
+  await page.close()
+})
+
 test('pinch on a touch viewport', async ({ browser }) => {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -129,6 +160,7 @@ test('pinch on a touch viewport', async ({ browser }) => {
   }
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect(page.locator('output')).toHaveText('200%')
+  await expect(page.locator('.rotateHint')).toHaveCount(0)
   await page.close()
 })
 
