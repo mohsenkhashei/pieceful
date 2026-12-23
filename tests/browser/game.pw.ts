@@ -1,11 +1,30 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { cut, WIDTH, HEIGHT } from '../../src/engine/puzzle'
 import { fit, scatter } from '../../src/engine/layout'
 
+async function startPuzzle(page: Page, challenge = false) {
+  // Reproduce the cut used for the scripted drags.
+  await page.addInitScript(() => {
+    const rng: Crypto = window.crypto
+    const random = rng.getRandomValues.bind(rng)
+    rng.getRandomValues = <T extends ArrayBufferView>(values: T) => {
+      if (values instanceof Uint32Array && values.length === 1) {
+        values[0] = 248
+        return values
+      }
+      return random(values)
+    }
+  })
+  await page.goto('http://localhost:3100')
+  await page.getByRole('button', { name: challenge ? 'Little Lynx' : 'Amalfi Coast' }).click()
+  if (challenge) await page.getByRole('button', { name: 'Challenge' }).click()
+  await page.getByRole('button', { name: 'Start puzzle' }).click()
+  await expect(page.locator('.table canvas')).toBeVisible()
+}
+
 test('connect two pieces away from home and place both with one drag', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await expect(page.locator('.table canvas')).toBeVisible()
+  await startPuzzle(page, true)
   await page.screenshot({ path: 'test-results/table.png' })
   const { width, height, y: top } = (await page.locator('.table canvas').boundingBox())!
   const layout = cut(50, 248),
@@ -40,6 +59,8 @@ test('connect two pieces away from home and place both with one drag', async ({ 
   await expect(page.locator('.progress')).toContainText('1 / 50')
   await drag(point(49, -500, -500), point(49))
   await expect(page.locator('.progress')).toContainText('2 / 50')
+  await expect(page.locator('.stats')).toContainText('20 pts')
+  await expect(page.locator('.stats time')).not.toHaveText('00:00')
   // Work top to bottom through the stack so overlaps don't hide a pick.
   for (let id = 47; id >= 0; id--) {
     const from = point(id, initial[id].x, initial[id].y)
@@ -54,14 +75,19 @@ test('connect two pieces away from home and place both with one drag', async ({ 
   await page.screenshot({ path: 'test-results/shine.png' })
   await expect(page.getByRole('heading', { name: 'Puzzle complete' })).toBeVisible()
   await expect(page.locator('dd').nth(1)).toHaveText('55')
-  await expect(page.locator('dd').nth(2)).toHaveText('727')
+  await expect(page.locator('dd').nth(2)).toHaveText('968')
+  await expect(page.locator('.bonuses')).toContainText('No peek +100')
+  await expect(page.locator('.celebration img')).toHaveAttribute('src', '/gallery/little-lynx.webp')
   await page.waitForTimeout(500)
   await page.screenshot({ path: 'test-results/finish.png' })
   await page.getByRole('button', { name: 'View puzzle' }).click()
   await page.screenshot({ path: 'test-results/complete.png' })
   await drag(point(12), point(12, 350, 350))
   await expect(page.locator('.progress')).toContainText('49 / 50')
+  await page.locator('.print').click()
+  await page.keyboard.press('Escape')
   await drag(point(12, 350, 350), point(12))
+  await expect(page.locator('.bonuses')).toContainText('No peek +0')
   await expect(page.getByRole('heading', { name: 'Puzzle complete' })).toBeVisible()
   await page.getByRole('button', { name: 'View puzzle' }).click()
   await page.mouse.dblclick(720, top + 25)
@@ -77,8 +103,7 @@ test('pinch on a touch viewport', async ({ browser }) => {
     hasTouch: true,
     deviceScaleFactor: 2,
   })
-  await page.goto('http://localhost:3100')
-  await expect(page.locator('.table canvas')).toBeVisible()
+  await startPuzzle(page)
   const client = await page.context().newCDPSession(page)
   for (let i = 0; i <= 10; i++) {
     await client.send('Input.dispatchTouchEvent', {
@@ -96,7 +121,7 @@ test('pinch on a touch viewport', async ({ browser }) => {
 
 test('move pieces between the edge tray, table and named trays', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
+  await startPuzzle(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(page.locator('.table canvas')).toBeVisible()
   await button('Edges').click()
@@ -134,8 +159,7 @@ test('move pieces between the edge tray, table and named trays', async ({ page }
 })
 
 test('peek dismisses itself and outlines can be hidden', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('.table canvas')).toBeVisible()
+  await startPuzzle(page)
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /peek/i })).toHaveCount(1)
   await page.locator('.print').click()
@@ -156,8 +180,7 @@ test('Hard mode turns a piece by tap, right click and touch twist', async ({ bro
     reducedMotion: 'reduce',
   })
   await page.goto('http://localhost:3100')
-  await expect(page.locator('.table canvas')).toBeVisible()
-  await page.getByLabel('Choose puzzle size or restart').click()
+  await page.getByRole('button', { name: 'Amalfi Coast' }).click()
   await page.getByText('Hard · rotated').click()
   await page.getByText('Start puzzle').click()
   await expect(page.locator('.table canvas')).toBeVisible()
@@ -217,8 +240,7 @@ test('change the moving view and mute ambience independently of effects', async 
       },
     })
   })
-  await page.goto('/')
-  await expect(page.locator('.table canvas')).toBeVisible()
+  await startPuzzle(page)
   const level = () => page.evaluate(() => Reflect.get(window, 'level')())
   const settings = page.getByRole('button', { name: 'Scenes and sound' })
   await settings.click()

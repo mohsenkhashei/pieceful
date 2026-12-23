@@ -1,0 +1,319 @@
+[
+  {
+    "title": "Amalfi Coast",
+    "category": "Cities",
+    "src": "/coast.webp",
+    "thumb": "/gallery/amalfi-coast-small.webp",
+    "author": "Pieceful"
+  },
+  {
+    "title": "Golden Valley",
+    "category": "Nature",
+    "src": "/gallery/golden-valley.webp",
+    "thumb": "/gallery/golden-valley-small.webp",
+    "author": "Rbrechko",
+    "source": "https://commons.wikimedia.org/wiki/File:21-224-5054_NNP_Synevyr_RB_18.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Little Lynx",
+    "category": "Animals",
+    "src": "/gallery/little-lynx.webp",
+    "thumb": "/gallery/little-lynx-small.webp",
+    "author": "Bernard Landgraf",
+    "source": "https://commons.wikimedia.org/wiki/File:Lynx_kitten.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "title": "Havana Red",
+    "category": "Cars",
+    "src": "/gallery/havana-red.webp",
+    "thumb": "/gallery/havana-red-small.webp",
+    "author": "Dudva",
+    "source": "https://commons.wikimedia.org/wiki/File:Classic_car_in_Havana.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  {
+    "title": "Paris Café",
+    "category": "Cozy",
+    "src": "/gallery/paris-cafe.webp",
+    "thumb": "/gallery/paris-cafe-small.webp",
+    "author": "Pedro Szekely",
+    "source": "https://commons.wikimedia.org/wiki/File:Au_Vieux_Paris_d%27Arcole,_1_May_2018.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "title": "Blue & Gold",
+    "category": "Animals",
+    "src": "/gallery/blue-gold.webp",
+    "thumb": "/gallery/blue-gold-small.webp",
+    "author": "MarcinCzerniawski",
+    "source": "https://commons.wikimedia.org/wiki/File:Blue_and_gold_macaw.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Tokyo Neon",
+    "category": "Cities",
+    "src": "/gallery/tokyo-neon.webp",
+    "thumb": "/gallery/tokyo-neon-small.webp",
+    "author": "Basile Morin",
+    "source": "https://commons.wikimedia.org/wiki/File:Kabukicho_red_gate_and_colorful_neon_street_signs_at_night,_Shinjuku,_Tokyo,_Japan.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Fern Falls",
+    "category": "Nature",
+    "src": "/gallery/fern-falls.webp",
+    "thumb": "/gallery/fern-falls-small.webp",
+    "author": "Dietmar Rabich",
+    "source": "https://commons.wikimedia.org/wiki/File:Beech_Forest_(AU),_Great_Otway_National_Park,_Beauchamp_Falls_--_2019_--_1271.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Mint Camper",
+    "category": "Cars",
+    "src": "/gallery/mint-camper.webp",
+    "thumb": "/gallery/mint-camper-small.webp",
+    "author": "allen watkin",
+    "source": "https://commons.wikimedia.org/wiki/File:VW_Camper_van_(1250166268).jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  {
+    "title": "Moon Gate",
+    "category": "Cozy",
+    "src": "/gallery/moon-gate.webp",
+    "thumb": "/gallery/moon-gate-small.webp",
+    "author": "Dominicus Johannes Bergsma",
+    "source": "https://commons.wikimedia.org/wiki/File:Doorgang_in_muur._Locatie,_Chinese_tuin_Het_Verborgen_Rijk_van_Ming._Locatie._Hortus_Haren_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Burano",
+    "category": "Cities",
+    "src": "/gallery/burano.webp",
+    "thumb": "/gallery/burano-small.webp",
+    "author": "Marco Ober",
+    "source": "https://commons.wikimedia.org/wiki/File:Colourful_houses_in_Corte_della_Comare,_Burano_(detail).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Monarch",
+    "category": "Animals",
+    "src": "/gallery/monarch.webp",
+    "thumb": "/gallery/monarch-small.webp",
+    "author": "Rhododendrites",
+    "source": "https://commons.wikimedia.org/wiki/File:Monarch_butterfly_male_(52341).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Lake Sils",
+    "category": "Nature",
+    "src": "/gallery/lake-sils.webp",
+    "thumb": "/gallery/lake-sils-small.webp",
+    "author": "Hansueli Krapf",
+    "source": "https://commons.wikimedia.org/wiki/File:2011-08-01_10-31-42_Switzerland_Segl-Maria.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "title": "Pine Cabin",
+    "category": "Cozy",
+    "src": "/gallery/pine-cabin.webp",
+    "thumb": "/gallery/pine-cabin-small.webp",
+    "author": "Shixart1985",
+    "source": "https://commons.wikimedia.org/wiki/File:Cozy_cabin_living_room_with_wooden_interior.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "title": "Model A",
+    "category": "Cars",
+    "src": "/gallery/model-a.webp",
+    "thumb": "/gallery/model-a-small.webp",
+    "author": "Richard Smith",
+    "source": "https://commons.wikimedia.org/wiki/File:1928_Model_A_Ford.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  {
+    "title": "Canal Bridge",
+    "category": "Cities",
+    "src": "/gallery/canal-bridge.webp",
+    "thumb": "/gallery/canal-bridge-small.webp",
+    "author": "Didier Descouens",
+    "source": "https://commons.wikimedia.org/wiki/File:Ponte_del_Cavalletto_(Venice).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Hide & Seek",
+    "category": "Animals",
+    "src": "/gallery/hide-seek.webp",
+    "thumb": "/gallery/hide-seek-small.webp",
+    "author": "Iurie",
+    "source": "https://commons.wikimedia.org/wiki/File:A_cat_hiding_in_the_bean_plants_of_a_garden_in_Rujni%C8%9Ba,_Northern_Moldova.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  {
+    "title": "Maple Pond",
+    "category": "Nature",
+    "src": "/gallery/maple-pond.webp",
+    "thumb": "/gallery/maple-pond-small.webp",
+    "author": "King of Hearts",
+    "source": "https://commons.wikimedia.org/wiki/File:Portland_Japanese_Garden_October_2019_005.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Race Day",
+    "category": "Cars",
+    "src": "/gallery/race-day.webp",
+    "thumb": "/gallery/race-day-small.webp",
+    "author": "John Chapman",
+    "source": "https://commons.wikimedia.org/wiki/File:Signatech_Alpine_A470_Negrao_Silverstone_2018_Village_apex.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Apple Cake",
+    "category": "Cozy",
+    "src": "/gallery/apple-cake.webp",
+    "thumb": "/gallery/apple-cake-small.webp",
+    "author": "W.carter",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_cake_with_vanilla_ice_cream_2.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  {
+    "title": "Kotor Bay",
+    "category": "Cities",
+    "src": "/gallery/kotor-bay.webp",
+    "thumb": "/gallery/kotor-bay-small.webp",
+    "author": "User:Ggia",
+    "source": "https://commons.wikimedia.org/wiki/File:20090719_Crkva_Gospa_od_Zdravlja_Kotor_Bay_Montenegro.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "title": "Forest Brook",
+    "category": "Nature",
+    "src": "/gallery/forest-brook.webp",
+    "thumb": "/gallery/forest-brook-small.webp",
+    "author": "Eric Kilby",
+    "source": "https://commons.wikimedia.org/wiki/File:Birks_of_Aberfeldy_(55085667062).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Reef Life",
+    "category": "Animals",
+    "src": "/gallery/reef-life.webp",
+    "thumb": "/gallery/reef-life-small.webp",
+    "author": "Diego Delso",
+    "source": "https://commons.wikimedia.org/wiki/File:Hem%C3%BAlido_(Anisotremus_virginicus),_San_Pedro,_Belice,_2025-12-17,_DD_93.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Café Light",
+    "category": "Cozy",
+    "src": "/gallery/cafe-light.webp",
+    "thumb": "/gallery/cafe-light-small.webp",
+    "author": "Nicolas Vigier",
+    "source": "https://commons.wikimedia.org/wiki/File:Gran_Cafe_de_Paris,_Tanger_-_49237659646.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  {
+    "title": "Blue Racer",
+    "category": "Cars",
+    "src": "/gallery/blue-racer.webp",
+    "thumb": "/gallery/blue-racer-small.webp",
+    "author": "Dwxn",
+    "source": "https://commons.wikimedia.org/wiki/File:Malta_Classic_Car_Museum_20231205_162720.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Old Warsaw",
+    "category": "Cities",
+    "src": "/gallery/old-warsaw.webp",
+    "thumb": "/gallery/old-warsaw-small.webp",
+    "author": "Igor123121",
+    "source": "https://commons.wikimedia.org/wiki/File:Old_Town_Market_Square.,_2026,_Warsaw,_Poland.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  {
+    "title": "Snow Train",
+    "category": "Nature",
+    "src": "/gallery/snow-train.webp",
+    "thumb": "/gallery/snow-train-small.webp",
+    "author": "Kabelleger / David Gubler",
+    "source": "https://commons.wikimedia.org/wiki/File:AB_BDe_4-4_Jakobsbad_-_Urn%C3%A4sch.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "title": "The Herd",
+    "category": "Animals",
+    "src": "/gallery/the-herd.webp",
+    "thumb": "/gallery/the-herd-small.webp",
+    "author": "Diego Delso",
+    "source": "https://commons.wikimedia.org/wiki/File:Ganado,_Imehejek,_Sud%C3%A1n_del_Sur,_2024-01-21,_DD_10.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Alpine Hut",
+    "category": "Cozy",
+    "src": "/gallery/alpine-hut.webp",
+    "thumb": "/gallery/alpine-hut-small.webp",
+    "author": "Pauljaeg",
+    "source": "https://commons.wikimedia.org/wiki/File:Alpine_hut._Village_Gosau_-_Austria.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Trinidad",
+    "category": "Cars",
+    "src": "/gallery/trinidad.webp",
+    "thumb": "/gallery/trinidad-small.webp",
+    "author": "Elemaki",
+    "source": "https://commons.wikimedia.org/wiki/File:02.Trinidad_(59).JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  {
+    "title": "Casa Ravà",
+    "category": "Cities",
+    "src": "/gallery/casa-rava.webp",
+    "thumb": "/gallery/casa-rava-small.webp",
+    "author": "Didier Descouens",
+    "source": "https://commons.wikimedia.org/wiki/File:(Venice)_Casa_Rav%C3%A0.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  {
+    "title": "Dales Walk",
+    "category": "Nature",
+    "src": "/gallery/dales-walk.webp",
+    "thumb": "/gallery/dales-walk-small.webp",
+    "author": "Kreuzschnabel",
+    "source": "https://commons.wikimedia.org/wiki/File:2013_Cogden_Bridge.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  }
+]

@@ -1,9 +1,22 @@
-export type Result = { moves: number; seconds: number; score: number }
+export type Mode = 'Relax' | 'Challenge'
+export type Result = {
+  moves: number
+  seconds: number
+  bestStreak: number
+  efficiency: number
+  noPeek: number
+  streakBonus: number
+  score: number
+}
 
 export class Session {
   private start?: number
   private elapsed = 0
   private moves = 0
+  private peak = 0
+  private streak = 0
+  private bestStreak = 0
+  private peeked = false
 
   resume(now: number) {
     this.start ??= now
@@ -12,16 +25,32 @@ export class Session {
     if (this.start !== undefined) this.elapsed += now - this.start
     this.start = undefined
   }
-  move() {
+  seconds(now: number) {
+    return Math.floor((this.elapsed + (now - (this.start ?? now))) / 1000)
+  }
+  peek() {
+    this.peeked = true
+  }
+  move(placed: number) {
     this.moves++
+    // Replacing the same piece repeatedly cannot build a streak.
+    this.streak = placed > this.peak ? this.streak + 1 : 0
+    this.peak = Math.max(this.peak, placed)
+    this.bestStreak = Math.max(this.bestStreak, this.streak)
   }
   finish(size: number, now: number): Result {
     this.pause(now)
-    const efficiency = size / Math.max(size, this.moves)
+    const efficiency = Math.round((5 * size * size) / Math.max(size, this.moves))
+    const noPeek = this.peeked ? 0 : 2 * size
+    const streakBonus = 3 * Math.max(0, this.bestStreak - 1)
     return {
       moves: this.moves,
-      seconds: Math.floor(this.elapsed / 1000),
-      score: size * 10 + Math.round(5 * size * efficiency),
+      seconds: this.seconds(now),
+      bestStreak: this.bestStreak,
+      efficiency,
+      noPeek,
+      streakBonus,
+      score: size * 10 + efficiency + noPeek + streakBonus,
     }
   }
 }

@@ -14,7 +14,7 @@ import {
   ChevronRight,
   Frame,
   Layers,
-  RotateCw,
+  Images,
   CircleHelp,
   Maximize,
   Minimize,
@@ -27,13 +27,14 @@ import {
 } from 'lucide-react'
 import { WindowView, scenes, type Scene } from '../atmosphere/WindowView'
 import { createSound } from '../atmosphere/sound'
-import { timeLabel, type Result } from '../engine/session'
-import { EDGES, sizes, type Size } from '../engine/puzzle'
+import { Session, timeLabel, type Result } from '../engine/session'
+import { Gallery, Setup, Credit, ChallengeStats, type GameOptions, type Picture } from './Gallery'
+import { EDGES } from '../engine/puzzle'
 import type { start } from '../engine/table'
 
 import type { TrayState } from '../engine/trays'
 
-type Panel = 'help' | 'size' | 'trays' | 'peek' | 'settings' | 'finish'
+type Panel = 'help' | 'setup' | 'trays' | 'peek' | 'settings' | 'finish'
 export default function Game() {
   const [scene, setScene] = useState<Scene>('sea')
   const SceneIcon = { sea: Waves, rain: CloudRain, forest: Trees, city: MoonStar }[scene]
@@ -56,7 +57,6 @@ export default function Game() {
   const timer = useRef<number | undefined>(undefined)
   const [trays, setTrays] = useState<TrayState>({ names: [], page: 0, pages: 1 })
   const [name, setName] = useState('')
-  const [hard, setHard] = useState(false)
   const [outline, setOutline] = useState(true)
   const active = trays.names.find((t) => t.name === trays.active)
   const duplicate = [EDGES, ...trays.names.map((t) => t.name)].some(
@@ -70,12 +70,10 @@ export default function Game() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [zoom, setZoom] = useState(100)
   const [placed, setPlaced] = useState(0)
-  const [game, setGame] = useState<{ size: Size; seed: number; hard: boolean }>({
-    size: 50,
-    seed: 248,
-    hard: false,
-  })
-  const [size, setSize] = useState<Size>(50)
+  const [game, setGame] = useState<GameOptions & { seed: number; session: Session }>()
+  const [selected, setSelected] = useState<Picture>()
+  const [browsing, setBrowsing] = useState(true)
+  const challenge = game?.mode === 'Challenge'
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
@@ -83,13 +81,19 @@ export default function Game() {
     document.addEventListener('fullscreenchange', () => setExpanded(!!document.fullscreenElement), {
       signal,
     })
-    async function init() {
+    return () => controller.abort()
+  }, [])
+  useEffect(() => {
+    if (!game) return
+    const controller = new AbortController()
+    const signal = controller.signal
+    async function init(options: NonNullable<typeof game>) {
       const engine = await import('../engine/table')
       if (signal.aborted) return
       const instance = await engine.start(
         host.current!,
         {
-          ...game,
+          ...options,
           onSnap: (finished) => {
             sound.current?.snap(finished)
           },
@@ -110,7 +114,7 @@ export default function Game() {
       table.current = instance
       setStatus('ready')
     }
-    init().catch((error) => {
+    init(game).catch((error) => {
       if (!signal.aborted) {
         console.error(error)
         setStatus('error')
@@ -123,19 +127,27 @@ export default function Game() {
     }
   }, [game])
 
-  function show(which: Panel) {
+  function show(which: Panel, picture?: Picture) {
+    if (challenge && game && placed < game.size && (which === 'peek' || picture === game.picture))
+      game.session.peek()
+    setSelected(picture)
     setPanel(which)
-    setHard(game.hard)
     setName('')
-    if (which === 'peek') timer.current = window.setTimeout(() => dialog.current?.close(), 4000)
-    setSize(game.size)
+    if (which === 'peek') {
+      timer.current = window.setTimeout(() => dialog.current?.close(), 4000)
+    }
     dialog.current?.showModal()
   }
   function openTray(name: string) {
     dialog.current?.close()
     table.current?.tray(name)
   }
-  function restart() {
+  function browse() {
+    dialog.current?.close()
+    setBrowsing(true)
+  }
+  function restart(options: GameOptions) {
+    setBrowsing(false)
     dialog.current?.close()
     setStatus('loading')
     setZoom(100)
@@ -143,22 +155,15 @@ export default function Game() {
     setResult(undefined)
     setTrays({ names: [], page: 0, pages: 1 })
     setOutline(true)
-    setGame({ size, hard, seed: crypto.getRandomValues(new Uint32Array(1))[0] })
+    setGame({
+      ...options,
+      session: new Session(),
+      seed: crypto.getRandomValues(new Uint32Array(1))[0],
+    })
   }
   return (
     <main data-scene={scene}>
       <WindowView scene={scene} />
-      <div ref={host} className="table" onPointerDownCapture={() => sound.current?.activate()} />
-      {status === 'loading' && (
-        <div className="notice pill" role="status">
-          Pouring pieces…
-        </div>
-      )}
-      {status === 'error' && (
-        <div className="notice pill" role="alert">
-          Couldn’t load the table. Check WebGL and reload. <button onClick={restart}>Retry</button>
-        </div>
-      )}
       <h1 className="brand pill">
         <Puzzle size={28} fill="currentColor" strokeWidth={1.5} />
         Pieceful
@@ -195,128 +200,160 @@ export default function Game() {
           </button>
         )}
       </div>
-      <button
-        className="print"
-        aria-label="Peek at Amalfi Coast"
-        title="Peek for four seconds"
-        onClick={() => show('peek')}
-      >
-        <img src="/coast.webp" alt="Colourful hillside houses by the sea" />
-        <span>Amalfi Coast</span>
-        <Expand size={16} />
-      </button>
-      <div ref={dock} className="dock" hidden={!trays.active}>
-        <div className="trayHead">
-          <button aria-label="Switch tray" onClick={() => show('trays')}>
-            <strong>{active?.name}</strong>
-            <ChevronDown />
-          </button>
-          <span role="status">
-            {active?.count} {active?.count === 1 ? 'piece' : 'pieces'}
-          </span>
-          <div className="spacer" />
-          {trays.pages > 1 && (
-            <>
-              <button
-                aria-label="Previous tray page"
-                disabled={!trays.page}
-                onClick={() => table.current?.flip(-1)}
-              >
-                <ChevronLeft />
-              </button>
-              <span>
-                {trays.page + 1}/{trays.pages}
-              </span>
-              <button
-                aria-label="Next tray page"
-                disabled={trays.page + 1 >= trays.pages}
-                onClick={() => table.current?.flip(1)}
-              >
-                <ChevronRight />
-              </button>
-            </>
+      {browsing && (
+        <Gallery
+          resume={game ? () => setBrowsing(false) : undefined}
+          choose={(picture) => show('setup', picture)}
+        />
+      )}
+      {game && (
+        <div style={{ visibility: browsing ? 'hidden' : 'visible' }} inert={browsing}>
+          <div
+            ref={host}
+            className="table"
+            onPointerDownCapture={() => sound.current?.activate()}
+          />
+          {status === 'loading' && (
+            <div className="notice pill" role="status">
+              Pouring pieces…
+            </div>
           )}
-          <button aria-label="Close tray" onClick={() => table.current?.tray()}>
-            <X />
-          </button>
-        </div>
-        {active?.count === 0 && <span className="dropHint">Drag pieces here</span>}
-      </div>
-      <div className="toolbar">
-        <div className="actions pill">
-          <button
-            aria-label="Edges"
-            title="Collect loose edge pieces"
-            onClick={() => table.current?.tray(EDGES, true)}
-          >
-            <Frame />
-            <span>Edges</span>
-          </button>
-          <button aria-label="Trays" title="Sorting trays" onClick={() => show('trays')}>
-            <Layers />
-            <span>Trays</span>
-          </button>
-        </div>
-        <div className="progress pill" role="status">
-          <svg viewBox="0 0 26 26" aria-hidden="true">
-            <circle cx="13" cy="13" r="10" />
-            <circle
-              cx="13"
-              cy="13"
-              r="10"
-              pathLength="100"
-              strokeDasharray={`${(100 * placed) / game.size} 100`}
+          {status === 'error' && (
+            <div className="notice pill" role="alert">
+              Couldn’t load the table. Check WebGL and reload.{' '}
+              <button onClick={() => restart(game)}>Retry</button>
+            </div>
+          )}
+          {challenge && (
+            <ChallengeStats
+              session={game.session}
+              points={placed === game.size && result ? result.score : placed * 10}
             />
-          </svg>
-          {placed === game.size ? (
-            <button onClick={() => show('finish')} disabled={!result}>
-              Complete!
-            </button>
-          ) : (
-            <span>
-              {placed} <i>/</i> {game.size.toLocaleString('en-US')} <em>placed</em>
-            </span>
           )}
-        </div>
-        <div className="zoom pill">
           <button
-            aria-label="Zoom out"
-            title="Zoom out"
-            disabled={zoom <= 35}
-            onClick={() => table.current?.zoom(1 / 1.25)}
+            className="print"
+            aria-label={`Peek at ${game.picture.title}`}
+            title="Peek for four seconds"
+            onClick={() => show('peek')}
           >
-            <Minus />
+            <img src={game.picture.thumb} alt="" />
+            <span>{game.picture.title}</span>
+            <Expand size={16} />
           </button>
-          <output>{zoom}%</output>
-          <button
-            aria-label="Zoom in"
-            title="Zoom in"
-            disabled={zoom >= 1000}
-            onClick={() => table.current?.zoom(1.25)}
-          >
-            <Plus />
-          </button>
-          <button aria-label="Fit table" title="Fit table" onClick={() => table.current?.reset()}>
-            <Scan />
+          <div ref={dock} className="dock" hidden={!trays.active}>
+            <div className="trayHead">
+              <button aria-label="Switch tray" onClick={() => show('trays')}>
+                <strong>{active?.name}</strong>
+                <ChevronDown />
+              </button>
+              <span role="status">
+                {active?.count} {active?.count === 1 ? 'piece' : 'pieces'}
+              </span>
+              <div className="spacer" />
+              {trays.pages > 1 && (
+                <>
+                  <button
+                    aria-label="Previous tray page"
+                    disabled={!trays.page}
+                    onClick={() => table.current?.flip(-1)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <span>
+                    {trays.page + 1}/{trays.pages}
+                  </span>
+                  <button
+                    aria-label="Next tray page"
+                    disabled={trays.page + 1 >= trays.pages}
+                    onClick={() => table.current?.flip(1)}
+                  >
+                    <ChevronRight />
+                  </button>
+                </>
+              )}
+              <button aria-label="Close tray" onClick={() => table.current?.tray()}>
+                <X />
+              </button>
+            </div>
+            {active?.count === 0 && <span className="dropHint">Drag pieces here</span>}
+          </div>
+          <div className="toolbar">
+            <div className="actions pill">
+              <button
+                aria-label="Edges"
+                title="Collect loose edge pieces"
+                onClick={() => table.current?.tray(EDGES, true)}
+              >
+                <Frame />
+                <span>Edges</span>
+              </button>
+              <button aria-label="Trays" title="Sorting trays" onClick={() => show('trays')}>
+                <Layers />
+                <span>Trays</span>
+              </button>
+            </div>
+            <div className="progress pill" role="status">
+              <svg viewBox="0 0 26 26" aria-hidden="true">
+                <circle cx="13" cy="13" r="10" />
+                <circle
+                  cx="13"
+                  cy="13"
+                  r="10"
+                  pathLength="100"
+                  strokeDasharray={`${(100 * placed) / game.size} 100`}
+                />
+              </svg>
+              {placed === game.size ? (
+                <button onClick={() => show('finish')} disabled={!result}>
+                  Complete!
+                </button>
+              ) : (
+                <span>
+                  {placed} <i>/</i> {game.size.toLocaleString('en-US')} <em>placed</em>
+                </span>
+              )}
+            </div>
+            <div className="zoom pill">
+              <button
+                aria-label="Zoom out"
+                title="Zoom out"
+                disabled={zoom <= 35}
+                onClick={() => table.current?.zoom(1 / 1.25)}
+              >
+                <Minus />
+              </button>
+              <output>{zoom}%</output>
+              <button
+                aria-label="Zoom in"
+                title="Zoom in"
+                disabled={zoom >= 1000}
+                onClick={() => table.current?.zoom(1.25)}
+              >
+                <Plus />
+              </button>
+              <button
+                aria-label="Fit table"
+                title="Fit table"
+                onClick={() => table.current?.reset()}
+              >
+                <Scan />
+              </button>
+            </div>
+          </div>
+          <button className="size pill" aria-label="Puzzle gallery" onClick={browse}>
+            <Images />
+            <span>Gallery</span>
           </button>
         </div>
-      </div>
-      <button
-        className="size pill"
-        aria-label="Choose puzzle size or restart"
-        onClick={() => show('size')}
-      >
-        {game.hard ? <RotateCw /> : <Puzzle />}
-        <span>
-          {game.size.toLocaleString('en-US')} <em>pieces</em>
-        </span>
-        <ChevronDown size={17} />
-      </button>
+      )}
       <dialog
         ref={dialog}
         aria-labelledby="title"
-        className={panel === 'peek' ? 'picture peek' : panel}
-        onClose={() => clearTimeout(timer.current)}
+        className={panel === 'peek' && game ? 'picture peek' : panel}
+        onClose={() => {
+          clearTimeout(timer.current)
+          setSelected(undefined)
+        }}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close()
         }}
@@ -325,7 +362,14 @@ export default function Game() {
           <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
             <X />
           </button>
-          {panel === 'settings' ? (
+          {panel === 'setup' && selected ? (
+            <Setup
+              key={selected.src}
+              picture={selected}
+              playing={!!game && placed < game.size}
+              start={restart}
+            />
+          ) : panel === 'settings' ? (
             <>
               <h2 id="title">Scenes and sound</h2>
               <div className="sceneChoices">
@@ -373,29 +417,40 @@ export default function Game() {
                 />
               </label>
             </>
-          ) : panel === 'finish' && result ? (
+          ) : panel === 'finish' && result && game ? (
             <div className="celebration">
-              <img src="/coast.webp" alt="The completed Amalfi Coast puzzle" />
+              <img src={game.picture.src} alt={game.picture.title} />
               <h2 id="title">Puzzle complete</h2>
-              <p>Amalfi Coast · {game.size.toLocaleString('en-US')} pieces</p>
-              <dl>
-                <div>
-                  <dt>Time</dt>
-                  <dd>{timeLabel(result.seconds)}</dd>
-                </div>
-                <div>
-                  <dt>Moves</dt>
-                  <dd>{result.moves.toLocaleString('en-US')}</dd>
-                </div>
-                <div>
-                  <dt>Score</dt>
-                  <dd>{result.score.toLocaleString('en-US')}</dd>
-                </div>
-              </dl>
+              <p>
+                {game.picture.title} · {game.size.toLocaleString('en-US')} pieces
+              </p>
+              {challenge && (
+                <>
+                  <dl>
+                    <div>
+                      <dt>Time</dt>
+                      <dd>{timeLabel(result.seconds)}</dd>
+                    </div>
+                    <div>
+                      <dt>Moves</dt>
+                      <dd>{result.moves.toLocaleString('en-US')}</dd>
+                    </div>
+                    <div>
+                      <dt>Score</dt>
+                      <dd>{result.score.toLocaleString('en-US')}</dd>
+                    </div>
+                  </dl>
+                  <p className="bonuses">
+                    Efficiency +{result.efficiency} · No peek +{result.noPeek} · Best streak of{' '}
+                    {result.bestStreak} +{result.streakBonus}
+                  </p>
+                </>
+              )}
+              <Credit picture={game.picture} />
               <button className="start" onClick={() => dialog.current?.close()}>
                 View puzzle
               </button>
-              <button className="again" onClick={() => show('size')}>
+              <button className="again" onClick={browse}>
                 New puzzle
               </button>
             </div>
@@ -437,13 +492,14 @@ export default function Game() {
                 )}
               </form>
             </>
-          ) : panel === 'peek' ? (
+          ) : panel === 'peek' && game ? (
             <>
-              <h2 id="title">Amalfi Coast</h2>
+              <h2 id="title">{game.picture.title}</h2>
               <div className="countdown" />
-              <img src="/coast.webp" alt="Amalfi Coast puzzle reference" />
+              <img src={game.picture.src} alt={game.picture.title + ' puzzle reference'} />
+              <Credit picture={game.picture} />
             </>
-          ) : panel === 'help' ? (
+          ) : (
             <>
               <h2 id="title">How to play</h2>
               <p>
@@ -470,43 +526,25 @@ export default function Game() {
                 <b>Scenes and sound</b> changes the view outside and controls the ambience and
                 puzzle sounds separately.
               </p>
-              <label className="outlines">
-                <input
-                  type="checkbox"
-                  checked={outline}
-                  onChange={(e) => {
-                    setOutline(e.target.checked)
-                    table.current?.outlines(e.target.checked)
-                  }}
-                />{' '}
-                Show piece outlines
-              </label>
+              <p>
+                <b>Challenge</b> starts the timer on your first pickup. Earn ten points per placed
+                piece. Finish with fewer moves, no peeks and consecutive placements to earn bonuses.
+                Opening the same picture in the gallery also counts as a peek.
+              </p>
+              {game && (
+                <label className="outlines">
+                  <input
+                    type="checkbox"
+                    checked={outline}
+                    onChange={(e) => {
+                      setOutline(e.target.checked)
+                      table.current?.outlines(e.target.checked)
+                    }}
+                  />{' '}
+                  Show piece outlines
+                </label>
+              )}
               <p className="hint">This build doesn’t save progress yet.</p>
-            </>
-          ) : (
-            <>
-              <h2 id="title">New puzzle</h2>
-              <p>Choose how many pieces to pour.</p>
-              <div className="choices">
-                {Object.keys(sizes).map((n) => (
-                  <button key={n} aria-pressed={size === +n} onClick={() => setSize(+n as Size)}>
-                    {(+n).toLocaleString('en-US')}
-                  </button>
-                ))}
-              </div>
-              <p>Piece rotation</p>
-              <div className="choices">
-                <button aria-pressed={!hard} onClick={() => setHard(false)}>
-                  Easy · upright
-                </button>
-                <button aria-pressed={hard} onClick={() => setHard(true)}>
-                  Hard · rotated
-                </button>
-              </div>
-              <p className="hint">Starting over will clear your current table.</p>
-              <button className="start" onClick={restart}>
-                Start puzzle
-              </button>
             </>
           )}
         </article>

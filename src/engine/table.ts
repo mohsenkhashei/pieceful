@@ -2,7 +2,7 @@ import { Application, Container, Sprite } from 'pixi.js'
 import gsap from 'gsap'
 import { bake, board, footprint } from './atlas'
 import { celebrate } from './finish'
-import { Session, type Result } from './session'
+import type { Session, Result } from './session'
 import { fit, scatter } from './layout'
 import {
   cut,
@@ -20,6 +20,8 @@ import {
 import { createRack, type TrayState } from './trays'
 
 type Options = {
+  picture: { src: string; title: string }
+  session: Session
   hard: boolean
   dock: HTMLElement
   onTrays: (trays: TrayState) => void
@@ -33,7 +35,7 @@ type Options = {
 
 export async function start(host: HTMLElement, options: Options, signal: AbortSignal) {
   const image = new Image()
-  image.src = '/coast.webp'
+  image.src = options.picture.src
   await image.decode()
   if (signal.aborted) return
   const app = new Application()
@@ -54,11 +56,11 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   }
   const { canvas } = app
   const stage = app.stage.addChild(new Container())
-  canvas.setAttribute('aria-label', 'Amalfi Coast puzzle table')
+  canvas.setAttribute('aria-label', options.picture.title + ' puzzle table')
   host.append(canvas)
   const { size, seed, onZoom, onPlaced } = options
   const layout = cut(size, seed)
-  const session = new Session()
+  const { session } = options
   let started = false
   let clearFinish: (() => void) | undefined
   document.addEventListener(
@@ -288,7 +290,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       if (rack.contains(p)) moving.tray = rack.active
     }
     const target = cancel ? puzzle.groups[pickedId] : puzzle.drop(moving)
-    if (!cancel && (!tap || turns || target !== moving)) session.move()
+    if (!cancel && (!tap || turns || target !== moving)) session.move(puzzle.fixed.ids.length)
     for (const id of moving.ids) place(id)
     if (target.tray && slot >= 0) {
       moving.ids.forEach((id, i) => rack.storage.setChildIndex(sprites[id], slot + i))
