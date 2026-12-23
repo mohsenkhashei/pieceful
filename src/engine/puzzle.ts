@@ -126,21 +126,30 @@ export class Puzzle {
     })
   }
 
-  snapshot() {
-    const copy = (g: Group) => ({ ...g, ids: [...g.ids] })
-    return {
-      fixed: copy(this.fixed),
-      loose: [...new Set(this.groups)].filter((g) => g !== this.fixed).map(copy),
-      trays: [...this.trays],
+  lift(id: number, separate = false) {
+    const source = this.groups[id]
+    if (source === this.fixed) {
+      source.ids.splice(source.ids.indexOf(id), 1)
+    } else if (!separate || source.ids.length === 1 || source.tray) {
+      return source
+    } else {
+      // Removing a bridge may leave several disconnected groups.
+      const remaining = new Set(source.ids)
+      remaining.delete(id)
+      for (const first of remaining) {
+        const part = { ...source, ids: [first] }
+        remaining.delete(first)
+        for (const member of part.ids) {
+          this.groups[member] = part
+          for (const next of this.layout.pieces[member].neighbors) {
+            if (remaining.delete(next)) part.ids.push(next)
+          }
+        }
+      }
     }
-  }
-
-  restore(state: ReturnType<Puzzle['snapshot']>) {
-    this.fixed = state.fixed
-    this.trays = state.trays
-    for (const group of [this.fixed, ...state.loose]) {
-      for (const id of group.ids) this.groups[id] = group
-    }
+    const single = { ...source, ids: [id] }
+    this.groups[id] = single
+    return single
   }
 
   collectEdges() {
@@ -156,6 +165,7 @@ export class Puzzle {
     const { pieces, w, h } = this.layout
     let distance = Math.min(w, h) * 0.28
     let target: Group | undefined
+    const aligned = new Set<Group>()
     if (group.turn === 0 && Math.hypot(group.x, group.y) <= distance) {
       target = this.fixed
     } else {
@@ -165,6 +175,8 @@ export class Puzzle {
           if (other === group || other.tray || other.turn !== group.turn) continue
           const gap = Math.hypot(group.x - other.x, group.y - other.y)
           if (gap <= distance) {
+            if (target?.x !== other.x || target.y !== other.y) aligned.clear()
+            aligned.add(other)
             target = other
             distance = gap
           }
@@ -172,9 +184,14 @@ export class Puzzle {
       }
     }
     if (!target) return group
-    for (const id of group.ids) {
-      this.groups[id] = target
-      target.ids.push(id)
+    // Returning a bridge reconnects all the parts still aligned on the table.
+    aligned.delete(target)
+    aligned.add(group)
+    for (const part of aligned) {
+      for (const id of part.ids) {
+        this.groups[id] = target
+        target.ids.push(id)
+      }
     }
     return target
   }

@@ -13,6 +13,7 @@ export function createRack(
   layer: Container,
   sprites: Sprite[],
   dock: HTMLElement,
+  host: HTMLElement,
   report: (state: TrayState) => void,
 ) {
   const panel = layer.addChild(new Graphics())
@@ -23,11 +24,16 @@ export function createRack(
   let slots: Group[] = []
   let slotWidth = 0
 
+  function bounds() {
+    const box = dock.getBoundingClientRect()
+    box.y -= host.offsetTop
+    return box
+  }
   function draw() {
     panel.clear()
     for (const sprite of storage.children) sprite.visible = false
     if (!active || !dock.offsetWidth) return
-    const box = dock.getBoundingClientRect()
+    const box = bounds()
     const { x, y, width, height } = box
     panel
       .roundRect(x, y + 3, width, height, 19)
@@ -84,11 +90,11 @@ export function createRack(
   }
   function contains(p: Point) {
     if (!active) return false
-    const r = dock.getBoundingClientRect()
+    const r = bounds()
     return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
   }
   function hit(p: Point) {
-    const box = dock.getBoundingClientRect()
+    const box = bounds()
     if (p.y < box.top + 44) return
     return slots[Math.floor((p.x - box.left - 6) / slotWidth)]
   }

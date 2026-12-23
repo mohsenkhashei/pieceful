@@ -3,18 +3,17 @@ import { cut, WIDTH, HEIGHT } from '../../src/engine/puzzle'
 import { fit, scatter } from '../../src/engine/layout'
 
 test('connect two pieces away from home and place both with one drag', async ({ page }) => {
-  const width = 1440,
-    height = 900
-  await page.setViewportSize({ width, height })
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.table canvas')).toBeVisible()
   await page.screenshot({ path: 'test-results/table.png' })
+  const { width, height, y: top } = (await page.locator('.table canvas').boundingBox())!
   const layout = cut(50, 248),
     scale = fit(width, height)
   const initial = scatter(layout, 248 ^ 751, width, height)
   const point = (id: number, dx = 0, dy = 0) => ({
     x: width / 2 + (layout.pieces[id].x + layout.w / 2 - WIDTH / 2 + dx) * scale,
-    y: height / 2 + (layout.pieces[id].y + layout.h / 2 - HEIGHT / 2 + dy) * scale,
+    y: top + height / 2 + (layout.pieces[id].y + layout.h / 2 - HEIGHT / 2 + dy) * scale,
   })
   async function drag(a: { x: number; y: number }, b: { x: number; y: number }) {
     await page.mouse.move(a.x, a.y)
@@ -28,9 +27,18 @@ test('connect two pieces away from home and place both with one drag', async ({ 
   await expect(page.locator('.progress')).toContainText('0 / 50')
   await drag(point(48, -500, -500), point(48, 12, 5))
   await expect(page.locator('.progress')).toContainText('2 / 50')
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await drag(point(48), point(48, -500, -500))
+  await expect(page.locator('.progress')).toContainText('1 / 50')
+  await drag(point(49), point(49, -500, -500))
   await expect(page.locator('.progress')).toContainText('0 / 50')
-  await drag(point(48, -500, -500), point(48, 12, 5))
+  const from = point(48, -500, -500)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.waitForTimeout(450)
+  await page.mouse.move(point(48).x, point(48).y)
+  await page.mouse.up()
+  await expect(page.locator('.progress')).toContainText('1 / 50')
+  await drag(point(49, -500, -500), point(49))
   await expect(page.locator('.progress')).toContainText('2 / 50')
   // Work top to bottom through the stack so overlaps don't hide a pick.
   for (let id = 47; id >= 0; id--) {
@@ -42,9 +50,21 @@ test('connect two pieces away from home and place both with one drag', async ({ 
     await page.mouse.up()
   }
   await expect(page.locator('.progress')).toHaveText('Complete!')
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(780)
+  await page.screenshot({ path: 'test-results/shine.png' })
+  await expect(page.getByRole('heading', { name: 'Puzzle complete' })).toBeVisible()
+  await expect(page.locator('dd').nth(1)).toHaveText('55')
+  await expect(page.locator('dd').nth(2)).toHaveText('727')
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: 'test-results/finish.png' })
+  await page.getByRole('button', { name: 'View puzzle' }).click()
   await page.screenshot({ path: 'test-results/complete.png' })
-  await page.mouse.dblclick(720, 450)
+  await drag(point(12), point(12, 350, 350))
+  await expect(page.locator('.progress')).toContainText('49 / 50')
+  await drag(point(12, 350, 350), point(12))
+  await expect(page.getByRole('heading', { name: 'Puzzle complete' })).toBeVisible()
+  await page.getByRole('button', { name: 'View puzzle' }).click()
+  await page.mouse.dblclick(720, top + 25)
   await expect(page.locator('output')).toHaveText('200%')
   await page.getByLabel('Fit table').click()
   await expect(page.locator('output')).toHaveText('100%')
@@ -58,7 +78,7 @@ test('pinch on a touch viewport', async ({ browser }) => {
     deviceScaleFactor: 2,
   })
   await page.goto('http://localhost:3100')
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.table canvas')).toBeVisible()
   const client = await page.context().newCDPSession(page)
   for (let i = 0; i <= 10; i++) {
     await client.send('Input.dispatchTouchEvent', {
@@ -74,11 +94,11 @@ test('pinch on a touch viewport', async ({ browser }) => {
   await page.close()
 })
 
-test('sort edges, move pieces through trays and undo', async ({ page }) => {
+test('move pieces between the edge tray, table and named trays', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.table canvas')).toBeVisible()
   await button('Edges').click()
   const dock = page.locator('.dock')
   await expect(dock).toContainText('26 pieces')
@@ -96,10 +116,7 @@ test('sort edges, move pieces through trays and undo', async ({ page }) => {
   }
   await drag(x, y, 720, 450)
   await expect(dock).toContainText('25 pieces')
-  await page.keyboard.press('Control+z')
-  await expect(dock).toContainText('26 pieces')
   await expect(dock).toContainText('2/3')
-  await drag(x, y, 720, 450)
   await button('Switch tray').click()
   await page.getByLabel('New tray').fill('Sky')
   await button('Create').click()
@@ -110,20 +127,18 @@ test('sort edges, move pieces through trays and undo', async ({ page }) => {
   await button('Trays').click()
   await page.locator('.trayRow').filter({ hasText: 'Sky' }).click()
   await expect(dock).toContainText('1 piece')
-  await button('Undo').click()
+  await drag(x, y, 720, 450)
   await expect(dock).toContainText('0 pieces')
-  await button('Undo').click()
-  await expect(dock).toContainText('Edges')
-  await button('Undo').click()
-  await button('Undo').click()
+  await button('Close tray').click()
   await expect(dock).toBeHidden()
-  await expect(button('Undo')).toBeDisabled()
 })
 
 test('peek dismisses itself and outlines can be hidden', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('canvas')).toBeVisible()
-  await page.getByLabel('Peek').click()
+  await expect(page.locator('.table canvas')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /peek/i })).toHaveCount(1)
+  await page.locator('.print').click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 5500 })
   await page.getByRole('button', { name: 'How to play' }).click()
@@ -141,11 +156,11 @@ test('Hard mode turns a piece by tap, right click and touch twist', async ({ bro
     reducedMotion: 'reduce',
   })
   await page.goto('http://localhost:3100')
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.table canvas')).toBeVisible()
   await page.getByLabel('Choose puzzle size or restart').click()
   await page.getByText('Hard · rotated').click()
   await page.getByText('Start puzzle').click()
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.locator('.table canvas')).toBeVisible()
   await page.getByRole('button', { name: 'Edges', exact: true }).click()
   const box = (await page.locator('.dock').boundingBox())!
   await page.mouse.move(box.x + 45, box.y + 85)
@@ -158,11 +173,8 @@ test('Hard mode turns a piece by tap, right click and touch twist', async ({ bro
   await page.touchscreen.tap(640, 420)
   const turned = await snap()
   expect(turned.equals(before)).toBe(false)
-  await page.keyboard.press('Control+z')
+  for (let i = 0; i < 3; i++) await page.mouse.click(640, 420, { button: 'right' })
   expect((await snap()).equals(before)).toBe(true)
-  await page.mouse.click(640, 420, { button: 'right' })
-  expect((await snap()).equals(turned)).toBe(true)
-  await page.keyboard.press('Control+z')
   const client = await page.context().newCDPSession(page)
   const first = { x: 640, y: 420 }
   await client.send('Input.dispatchTouchEvent', {
@@ -176,4 +188,91 @@ test('Hard mode turns a piece by tap, right click and touch twist', async ({ bro
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   expect((await snap()).equals(turned)).toBe(true)
   await page.close()
+})
+
+test('change the moving view and mute ambience independently of effects', async ({ page }) => {
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect
+    const meters = new Map<AudioContext, AnalyserNode>()
+    // Observe the real output mix before it reaches the speakers.
+    AudioNode.prototype.connect = function (this: AudioNode, ...args: Parameters<typeof connect>) {
+      if (args[0] instanceof AudioDestinationNode) {
+        const ctx = this.context as AudioContext
+        let meter = meters.get(ctx)
+        if (!meter) {
+          meter = ctx.createAnalyser()
+          meter.fftSize = 16384
+          meters.set(ctx, meter)
+          Reflect.apply(connect, meter, [args[0]])
+        }
+        return Reflect.apply(connect, this, [meter])
+      }
+      return connect.apply(this, args)
+    } as typeof connect
+    Object.assign(window, {
+      level: () => {
+        const data = new Float32Array(16384)
+        for (const meter of meters.values()) meter.getFloatTimeDomainData(data)
+        return Math.max(...data)
+      },
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('.table canvas')).toBeVisible()
+  const level = () => page.evaluate(() => Reflect.get(window, 'level')())
+  const settings = page.getByRole('button', { name: 'Scenes and sound' })
+  await settings.click()
+  const ambient = page.getByRole('switch', { name: 'Ambient sound' })
+  const effects = page.getByRole('switch', { name: 'Sound effects' })
+  await expect(ambient).not.toBeChecked()
+  await expect(effects).toBeChecked()
+  await effects.click()
+  await ambient.click()
+  await expect.poll(level).toBeGreaterThan(0.005)
+  for (const name of ['Rainfall', 'Forest', 'City lights', 'Seaside']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.keyboard.press('Escape')
+    const view = page.locator('.window canvas')
+    const first = await view.screenshot()
+    await page.waitForTimeout(350)
+    expect((await view.screenshot()).equals(first)).toBe(false)
+    await page.screenshot({ path: 'test-results/' + name.replace(' ', '-') + '.png' })
+    await settings.click()
+    await expect(ambient).toBeChecked()
+    await expect(effects).not.toBeChecked()
+    await expect.poll(level).toBeGreaterThan(0.005)
+  }
+  await ambient.click()
+  await expect.poll(level).toBeLessThan(0.001)
+  await effects.click()
+  await expect(ambient).not.toBeChecked()
+  await page.screenshot({ path: 'test-results/scenes.png' })
+  await page.keyboard.press('Escape')
+  const { width, height, y: top } = (await page.locator('.table canvas').boundingBox())!
+  const layout = cut(50, 248),
+    scale = fit(width, height)
+  const from = scatter(layout, 248 ^ 751, width, height)[49]
+  const x = (width + (WIDTH - layout.w) * scale) / 2,
+    y = top + (height + (HEIGHT - layout.h) * scale) / 2
+  const snapCorner = async () => {
+    await page.mouse.move(x + from.x * scale, y + from.y * scale)
+    await page.mouse.down()
+    await page.mouse.move(x, y)
+    await page.mouse.up()
+    await expect(page.locator('.progress')).toContainText('1 / 50')
+  }
+  await snapCorner()
+  await expect.poll(level, { intervals: [25] }).toBeGreaterThan(0.01)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + from.x * scale, y + from.y * scale)
+  await page.mouse.up()
+  await expect(page.locator('.progress')).toContainText('0 / 50')
+  await settings.click()
+  await effects.click()
+  await page.keyboard.press('Escape')
+  await expect.poll(level).toBeLessThan(0.001)
+  await snapCorner()
+  await page.waitForTimeout(120)
+  expect(await level()).toBeLessThan(0.001)
 })

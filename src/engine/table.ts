@@ -1,6 +1,8 @@
 import { Application, Container, Sprite } from 'pixi.js'
 import gsap from 'gsap'
 import { bake, board, footprint } from './atlas'
+import { celebrate } from './finish'
+import { Session, type Result } from './session'
 import { fit, scatter } from './layout'
 import {
   cut,
@@ -21,10 +23,11 @@ type Options = {
   hard: boolean
   dock: HTMLElement
   onTrays: (trays: TrayState) => void
-  onUndo: (enabled: boolean) => void
   seed: number
   size: Size
   onZoom: (value: number) => void
+  onSnap: (finished: boolean) => void
+  onFinish: (result: Result) => void
   onPlaced: (value: number) => void
 }
 
@@ -55,6 +58,18 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   host.append(canvas)
   const { size, seed, onZoom, onPlaced } = options
   const layout = cut(size, seed)
+  const session = new Session()
+  let started = false
+  let clearFinish: (() => void) | undefined
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (!started || clearFinish) return
+      if (document.hidden) session.pause(performance.now())
+      else session.resume(performance.now())
+    },
+    { signal },
+  )
   const puzzle = new Puzzle(
     layout,
     scatter(layout, seed ^ 751, host.clientWidth, host.clientHeight),
@@ -65,7 +80,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   const frame = stage.addChild(new Sprite(board()))
   frame.position.set(-40, -40)
   const outline = stage.addChild(new Sprite(footprint(layout, atlas)))
-  const fixed = stage.addChild(new Container())
+  const fixed = stage.addChild(new Container<Sprite>())
   const loose = stage.addChild(new Container<Sprite>())
   const sprites = pieces.map(({ id }) => {
     const sprite = loose.addChild(new Sprite(atlas.pieces[id].texture))
@@ -73,11 +88,11 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     sprite.pivot.set(atlas.pad + w / 2, atlas.pad + h / 2)
     return sprite
   })
-  const rack = createRack(puzzle, app.stage, sprites, options.dock, (state) => {
+  const rack = createRack(puzzle, app.stage, sprites, options.dock, host, (state) => {
     options.onTrays(state)
     // Keep the top row available for drops while the sorting tray is open.
     const height = app.screen.height
-    const top = state.active ? options.dock.getBoundingClientRect().bottom + 14 : 0
+    const top = state.active ? options.dock.getBoundingClientRect().bottom - host.offsetTop + 14 : 0
     const bottom = height - (height < 540 ? 74 : 110)
     base = fit(app.screen.width, height)
     if (top) base = Math.min(base, Math.max(90, bottom - top) / HEIGHT)
@@ -140,30 +155,17 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     if (rack.contains(p)) return rack.hit(p)?.ids[0]
     const pos = world(p)
     const radius = Math.max(w, h)
-    for (let i = loose.children.length - 1; i >= 0; i--) {
-      const s = loose.children[i]
-      const x = pos.x - s.x,
-        y = pos.y - s.y
-      if (Math.abs(x) > radius || Math.abs(y) > radius) continue
-      const id = Number(s.label)
-      const local = rotate({ x, y }, -puzzle.groups[id].turn)
-      if (atlas.ctx.isPointInPath(atlas.pieces[id].path, local.x + w / 2, local.y + h / 2))
-        return id
-    }
-  }
-  function save() {
-    return {
-      state: puzzle.snapshot(),
-      order: [...loose.children, ...rack.storage.children].map((s) => Number(s.label)),
-      active: rack.active,
-      page: rack.page,
-    }
-  }
-  const history: ReturnType<typeof save>[] = []
-  function remember() {
-    history.push(save())
-    if (history.length > 50) history.shift()
-    options.onUndo(true)
+    for (const layer of [loose, fixed])
+      for (let i = layer.children.length - 1; i >= 0; i--) {
+        const s = layer.children[i]
+        const x = pos.x - s.x,
+          y = pos.y - s.y
+        if (Math.abs(x) > radius || Math.abs(y) > radius) continue
+        const id = Number(s.label)
+        const local = rotate({ x, y }, -puzzle.groups[id].turn)
+        if (atlas.ctx.isPointInPath(atlas.pieces[id].path, local.x + w / 2, local.y + h / 2))
+          return id
+      }
   }
   function place(id: number) {
     const g = puzzle.groups[id],
@@ -180,18 +182,6 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     const delta = rotate({ x: pieces[id].x + w / 2, y: pieces[id].y + h / 2 }, g.turn)
     return { x: g.x + delta.x, y: g.y + delta.y }
   }
-  function undo() {
-    if (pointers.size) return
-    const previous = history.pop()
-    if (!previous) return
-    puzzle.restore(previous.state)
-    for (const { id } of pieces) if (puzzle.groups[id] === puzzle.fixed) place(id)
-    for (const id of previous.order) place(id)
-    rack.show(previous.active, previous.page)
-    onPlaced(puzzle.fixed.ids.length)
-    options.onUndo(history.length > 0)
-    invalidate()
-  }
   function tray(name?: string, collect = false) {
     if (pointers.size) return
     if (
@@ -204,7 +194,6 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
             puzzle.groups[id].tray !== EDGES,
         ))
     ) {
-      remember()
       puzzle.collectEdges()
       name = EDGES
       // Sort by the pile they came from, never by their answer in the picture.
@@ -212,13 +201,15 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       edges.sort((a, b) => sprites[a.ids[0]].x - sprites[b.ids[0]].x)
       for (const g of edges) for (const id of g.ids) place(id)
     } else if (name && !puzzle.trays.includes(name)) {
-      remember()
       puzzle.trays.push(name)
     }
     rack.show(name)
     invalidate()
   }
   let held: Group | undefined
+  let sourceGroup: Group
+  let pending: number | undefined
+  let pressedAt = 0
   let pickedId = 0,
     slot = -1
   let anchor = { x: 0, y: 0 }
@@ -248,9 +239,17 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     })
     invalidate()
   }
-  function grab(id: number, p: Point) {
-    remember()
-    const g = puzzle.groups[id]
+  function grab(id: number, p: Point, separate = false) {
+    started = true
+    session.resume(performance.now())
+    const wasPlaced = puzzle.groups[id] === puzzle.fixed
+    sourceGroup = wasPlaced ? puzzle.fixed : { ...puzzle.groups[id] }
+    const g = puzzle.lift(id, separate)
+    if (wasPlaced) {
+      clearFinish?.()
+      clearFinish = undefined
+      onPlaced(puzzle.fixed.ids.length)
+    }
     held = g
     pickedId = id
     slot = g.tray ? Math.min(...g.ids.map((i) => rack.storage.getChildIndex(sprites[i]))) : -1
@@ -277,20 +276,39 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     lift.amount = 0
     for (const copy of shadow.removeChildren()) copy.destroy()
     if (cancel) {
-      undo()
-      return
+      if (sourceGroup === puzzle.fixed) {
+        puzzle.fixed.ids.push(pickedId)
+        puzzle.groups[pickedId] = puzzle.fixed
+        onPlaced(puzzle.fixed.ids.length)
+      } else {
+        for (const id of sourceGroup.ids) puzzle.groups[id] = sourceGroup
+      }
+    } else {
+      if (turns) turnAround(moving, center(pickedId), turns)
+      if (rack.contains(p)) moving.tray = rack.active
     }
-    if (turns) turnAround(moving, center(pickedId), turns)
-    if (rack.contains(p)) moving.tray = rack.active
-    const target = puzzle.drop(moving)
+    const target = cancel ? puzzle.groups[pickedId] : puzzle.drop(moving)
+    if (!cancel && (!tap || turns || target !== moving)) session.move()
     for (const id of moving.ids) place(id)
-    if (moving.tray && slot >= 0) {
+    if (target.tray && slot >= 0) {
       moving.ids.forEach((id, i) => rack.storage.setChildIndex(sprites[id], slot + i))
     }
-    if (moving.tray && slot < 0) rack.show(moving.tray, Infinity)
+    if (target.tray && slot < 0) rack.show(target.tray, Infinity)
     else if (rack.active) rack.refresh()
     if (target === puzzle.fixed) onPlaced(target.ids.length)
     invalidate()
+    if (cancel) return
+    if (target !== moving) {
+      const finished = puzzle.fixed.ids.length === size
+      options.onSnap(finished)
+      if (finished) {
+        const result = session.finish(size, performance.now())
+        rack.show()
+        reset()
+        clearFinish = celebrate(stage, image, motion, invalidate, () => options.onFinish(result))
+        return
+      }
+    }
     if (target !== moving && motion) {
       const glow = stage.addChild(new Container())
       glow.blendMode = 'add'
@@ -379,13 +397,13 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     }
   }
   function point(e: MouseEvent) {
-    return { x: e.clientX, y: e.clientY }
+    return { x: e.clientX, y: e.clientY - host.offsetTop }
   }
   canvas.addEventListener(
     'contextmenu',
     (e) => {
-      if (!options.hard) return
       e.preventDefault()
+      if (!options.hard) return
       if (pointers.size) return
       stop()
       const p = point(e),
@@ -409,6 +427,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       velocity = { x: 0, y: 0 }
       lastMove = e.timeStamp
       if (pointers.size === 2) {
+        if (pending !== undefined && options.hard && tap) grab(pending, world(tap))
+        pending = undefined
         tap = undefined
         twist = 0
         if (held && !options.hard) release([...pointers.values()][0])
@@ -416,7 +436,13 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       }
       const id = hit(p)
       tap = p
-      if (id !== undefined) grab(id, world(p))
+      if (
+        id !== undefined &&
+        (puzzle.groups[id] === puzzle.fixed || puzzle.groups[id].ids.length > 1)
+      ) {
+        pending = id
+        pressedAt = e.timeStamp
+      } else if (id !== undefined) grab(id, world(p))
       else canvas.style.cursor = 'grabbing'
     },
     { signal },
@@ -456,7 +482,12 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
         return
       }
       pointers.set(e.pointerId, p)
-      if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) > 6) tap = undefined
+      if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) > 4) {
+        if (pending !== undefined) grab(pending, world(tap), e.timeStamp - pressedAt >= 400)
+        pending = undefined
+        tap = undefined
+      }
+      if (pending !== undefined) return
       const pos = world(p)
       if (held) {
         held.x = pos.x - anchor.x
@@ -484,6 +515,9 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       }
       return
     }
+    if (pending !== undefined && tap && options.hard && e.type === 'pointerup')
+      grab(pending, world(tap))
+    pending = undefined
     if (held) release(point(e), options.hard && tap ? 1 : 0, e.type !== 'pointerup')
     else if (tap && e.type === 'pointerup') {
       if (
@@ -537,6 +571,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     'abort',
     () => {
       observer.disconnect()
+      clearFinish?.()
       gsap.killTweensOf([camera, lift, ...stage.children])
       cancelAnimationFrame(raf)
       const frameSource = frame.texture.source,
@@ -554,7 +589,6 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   return {
     zoom,
     reset,
-    undo,
     tray,
     flip(by: number) {
       rack.flip(by)

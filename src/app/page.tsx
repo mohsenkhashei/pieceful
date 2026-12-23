@@ -3,10 +3,15 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
+  Waves,
+  CloudRain,
+  Trees,
+  MoonStar,
+  Volume2,
+  Music2,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Undo2,
-  Eye,
   Frame,
   Layers,
   RotateCw,
@@ -20,18 +25,36 @@ import {
   Puzzle,
   Expand,
 } from 'lucide-react'
+import { WindowView, scenes, type Scene } from '../atmosphere/WindowView'
+import { createSound } from '../atmosphere/sound'
+import { timeLabel, type Result } from '../engine/session'
 import { EDGES, sizes, type Size } from '../engine/puzzle'
 import type { start } from '../engine/table'
 
 import type { TrayState } from '../engine/trays'
 
-type Panel = 'help' | 'picture' | 'size' | 'trays' | 'peek'
+type Panel = 'help' | 'size' | 'trays' | 'peek' | 'settings' | 'finish'
 export default function Game() {
+  const [scene, setScene] = useState<Scene>('sea')
+  const SceneIcon = { sea: Waves, rain: CloudRain, forest: Trees, city: MoonStar }[scene]
+  const [ambient, setAmbient] = useState(false)
+  const [effects, setEffects] = useState(true)
+  const [result, setResult] = useState<Result>()
+  const sound = useRef<ReturnType<typeof createSound> | null>(null)
+  useEffect(() => {
+    const audio = createSound()
+    sound.current = audio
+    document.addEventListener('visibilitychange', audio.visibility)
+    return () => {
+      document.removeEventListener('visibilitychange', audio.visibility)
+      audio.close()
+      sound.current = null
+    }
+  }, [])
   const host = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const [trays, setTrays] = useState<TrayState>({ names: [], page: 0, pages: 1 })
-  const [canUndo, setCanUndo] = useState(false)
   const [name, setName] = useState('')
   const [hard, setHard] = useState(false)
   const [outline, setOutline] = useState(true)
@@ -60,21 +83,6 @@ export default function Game() {
     document.addEventListener('fullscreenchange', () => setExpanded(!!document.fullscreenElement), {
       signal,
     })
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (
-          !dialog.current?.open &&
-          (e.ctrlKey || e.metaKey) &&
-          e.key.toLowerCase() === 'z' &&
-          !e.shiftKey
-        ) {
-          e.preventDefault()
-          table.current?.undo()
-        }
-      },
-      { signal },
-    )
     async function init() {
       const engine = await import('../engine/table')
       if (signal.aborted) return
@@ -82,9 +90,17 @@ export default function Game() {
         host.current!,
         {
           ...game,
+          onSnap: (finished) => {
+            sound.current?.snap(finished)
+          },
+          onFinish: (summary) => {
+            clearTimeout(timer.current)
+            setResult(summary)
+            setPanel('finish')
+            dialog.current?.showModal()
+          },
           onPlaced: setPlaced,
           onZoom: setZoom,
-          onUndo: setCanUndo,
           dock: dock.current!,
           onTrays: setTrays,
         },
@@ -124,14 +140,15 @@ export default function Game() {
     setStatus('loading')
     setZoom(100)
     setPlaced(0)
+    setResult(undefined)
     setTrays({ names: [], page: 0, pages: 1 })
-    setCanUndo(false)
     setOutline(true)
     setGame({ size, hard, seed: crypto.getRandomValues(new Uint32Array(1))[0] })
   }
   return (
-    <main>
-      <div ref={host} className="table" />
+    <main data-scene={scene}>
+      <WindowView scene={scene} />
+      <div ref={host} className="table" onPointerDownCapture={() => sound.current?.activate()} />
       {status === 'loading' && (
         <div className="notice pill" role="status">
           Pouring pieces…
@@ -146,26 +163,17 @@ export default function Game() {
         <Puzzle size={28} fill="currentColor" strokeWidth={1.5} />
         Pieceful
       </h1>
-      <div className="progress pill" role="status">
-        <svg viewBox="0 0 26 26" aria-hidden="true">
-          <circle cx="13" cy="13" r="10" />
-          <circle
-            cx="13"
-            cy="13"
-            r="10"
-            pathLength="100"
-            strokeDasharray={`${(100 * placed) / game.size} 100`}
-          />
-        </svg>
-        {placed === game.size ? (
-          'Complete!'
-        ) : (
-          <span>
-            {placed} <i>/</i> {game.size.toLocaleString('en-US')} <em>placed</em>
-          </span>
-        )}
-      </div>
       <div className="tools">
+        <button
+          className="pill sceneButton"
+          aria-label="Scenes and sound"
+          title="Scenes and sound"
+          onClick={() => show('settings')}
+        >
+          <SceneIcon />
+          <span>{scenes[scene]}</span>
+          <ChevronDown size={16} />
+        </button>
         <button
           className="pill"
           title="How to play"
@@ -189,8 +197,9 @@ export default function Game() {
       </div>
       <button
         className="print"
-        aria-label="View Amalfi Coast reference"
-        onClick={() => show('picture')}
+        aria-label="Peek at Amalfi Coast"
+        title="Peek for four seconds"
+        onClick={() => show('peek')}
       >
         <img src="/coast.webp" alt="Colourful hillside houses by the sea" />
         <span>Amalfi Coast</span>
@@ -233,54 +242,64 @@ export default function Game() {
         </div>
         {active?.count === 0 && <span className="dropHint">Drag pieces here</span>}
       </div>
-      <div className="actions pill">
-        <button
-          aria-label="Undo"
-          title="Undo (Ctrl or ⌘ Z)"
-          disabled={!canUndo}
-          onClick={() => table.current?.undo()}
-        >
-          <Undo2 />
-          <span>Undo</span>
-        </button>
-        <button aria-label="Peek" title="Peek for four seconds" onClick={() => show('peek')}>
-          <Eye />
-          <span>Peek</span>
-        </button>
-        <button
-          aria-label="Edges"
-          title="Collect loose edge pieces"
-          onClick={() => table.current?.tray(EDGES, true)}
-        >
-          <Frame />
-          <span>Edges</span>
-        </button>
-        <button aria-label="Trays" title="Sorting trays" onClick={() => show('trays')}>
-          <Layers />
-          <span>Trays</span>
-        </button>
-      </div>
-      <div className="zoom pill">
-        <button
-          aria-label="Zoom out"
-          title="Zoom out"
-          disabled={zoom <= 35}
-          onClick={() => table.current?.zoom(1 / 1.25)}
-        >
-          <Minus />
-        </button>
-        <output>{zoom}%</output>
-        <button
-          aria-label="Zoom in"
-          title="Zoom in"
-          disabled={zoom >= 1000}
-          onClick={() => table.current?.zoom(1.25)}
-        >
-          <Plus />
-        </button>
-        <button aria-label="Fit table" title="Fit table" onClick={() => table.current?.reset()}>
-          <Scan />
-        </button>
+      <div className="toolbar">
+        <div className="actions pill">
+          <button
+            aria-label="Edges"
+            title="Collect loose edge pieces"
+            onClick={() => table.current?.tray(EDGES, true)}
+          >
+            <Frame />
+            <span>Edges</span>
+          </button>
+          <button aria-label="Trays" title="Sorting trays" onClick={() => show('trays')}>
+            <Layers />
+            <span>Trays</span>
+          </button>
+        </div>
+        <div className="progress pill" role="status">
+          <svg viewBox="0 0 26 26" aria-hidden="true">
+            <circle cx="13" cy="13" r="10" />
+            <circle
+              cx="13"
+              cy="13"
+              r="10"
+              pathLength="100"
+              strokeDasharray={`${(100 * placed) / game.size} 100`}
+            />
+          </svg>
+          {placed === game.size ? (
+            <button onClick={() => show('finish')} disabled={!result}>
+              Complete!
+            </button>
+          ) : (
+            <span>
+              {placed} <i>/</i> {game.size.toLocaleString('en-US')} <em>placed</em>
+            </span>
+          )}
+        </div>
+        <div className="zoom pill">
+          <button
+            aria-label="Zoom out"
+            title="Zoom out"
+            disabled={zoom <= 35}
+            onClick={() => table.current?.zoom(1 / 1.25)}
+          >
+            <Minus />
+          </button>
+          <output>{zoom}%</output>
+          <button
+            aria-label="Zoom in"
+            title="Zoom in"
+            disabled={zoom >= 1000}
+            onClick={() => table.current?.zoom(1.25)}
+          >
+            <Plus />
+          </button>
+          <button aria-label="Fit table" title="Fit table" onClick={() => table.current?.reset()}>
+            <Scan />
+          </button>
+        </div>
       </div>
       <button
         className="size pill"
@@ -306,7 +325,81 @@ export default function Game() {
           <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
             <X />
           </button>
-          {panel === 'trays' ? (
+          {panel === 'settings' ? (
+            <>
+              <h2 id="title">Scenes and sound</h2>
+              <div className="sceneChoices">
+                {(Object.keys(scenes) as Scene[]).map((key) => (
+                  <button
+                    key={key}
+                    aria-pressed={scene === key}
+                    onClick={() => {
+                      if (scene !== key) {
+                        setScene(key)
+                        sound.current?.ambient(key, ambient)
+                      }
+                    }}
+                  >
+                    <img src={'/scenes/' + key + '.webp'} alt="" />
+                    <span>{scenes[key]}</span>
+                    {scene === key && <Check size={18} />}
+                  </button>
+                ))}
+              </div>
+              <label className="soundRow">
+                <Music2 size={19} />
+                Ambient sound
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={ambient}
+                  onChange={(e) => {
+                    setAmbient(e.target.checked)
+                    sound.current?.ambient(scene, e.target.checked)
+                  }}
+                />
+              </label>
+              <label className="soundRow">
+                <Volume2 size={19} />
+                Sound effects
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={effects}
+                  onChange={(e) => {
+                    setEffects(e.target.checked)
+                    sound.current?.enableEffects(e.target.checked)
+                  }}
+                />
+              </label>
+            </>
+          ) : panel === 'finish' && result ? (
+            <div className="celebration">
+              <img src="/coast.webp" alt="The completed Amalfi Coast puzzle" />
+              <h2 id="title">Puzzle complete</h2>
+              <p>Amalfi Coast · {game.size.toLocaleString('en-US')} pieces</p>
+              <dl>
+                <div>
+                  <dt>Time</dt>
+                  <dd>{timeLabel(result.seconds)}</dd>
+                </div>
+                <div>
+                  <dt>Moves</dt>
+                  <dd>{result.moves.toLocaleString('en-US')}</dd>
+                </div>
+                <div>
+                  <dt>Score</dt>
+                  <dd>{result.score.toLocaleString('en-US')}</dd>
+                </div>
+              </dl>
+              <button className="start" onClick={() => dialog.current?.close()}>
+                View puzzle
+              </button>
+              <button className="again" onClick={() => show('size')}>
+                New puzzle
+              </button>
+            </div>
+          ) : panel === 'trays' ? (
             <>
               <h2 id="title">Sorting trays</h2>
               <p>Open a tray, then drag pieces in or out.</p>
@@ -344,10 +437,10 @@ export default function Game() {
                 )}
               </form>
             </>
-          ) : panel === 'picture' || panel === 'peek' ? (
+          ) : panel === 'peek' ? (
             <>
               <h2 id="title">Amalfi Coast</h2>
-              {panel === 'peek' && <div className="countdown" />}
+              <div className="countdown" />
               <img src="/coast.webp" alt="Amalfi Coast puzzle reference" />
             </>
           ) : panel === 'help' ? (
@@ -355,15 +448,15 @@ export default function Game() {
               <h2 id="title">How to play</h2>
               <p>
                 <b>Pick up a piece</b> and drag it near its outline or next to a matching piece.
-                Connected pieces move together.
+                Drag a placed piece to lift it out, even after finishing. Loose groups move
+                together. Hold a piece briefly before dragging to separate it from a group.
               </p>
               <p>
                 <b>Drag the table</b> to look around. Pinch, scroll or double-tap the table to zoom.
                 Use the <Scan size={16} /> button to bring everything back into view.
               </p>
               <p>
-                <b>Tap the photo</b> for a closer look. The counter tracks pieces placed in the
-                frame.
+                <b>Tap the photo</b> at the bottom left to see the full picture for four seconds.
               </p>
               <p>
                 <b>Make a pile</b> by overlapping loose pieces. Use Edges to collect the border or
@@ -372,6 +465,10 @@ export default function Game() {
               <p>
                 <b>In Hard mode</b>, tap or right-click a piece to rotate it. On touch, hold it with
                 one finger and twist with a second.
+              </p>
+              <p>
+                <b>Scenes and sound</b> changes the view outside and controls the ambience and
+                puzzle sounds separately.
               </p>
               <label className="outlines">
                 <input

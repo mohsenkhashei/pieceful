@@ -8,15 +8,15 @@ for (const [width, height, dpr] of [
     test.setTimeout(60000)
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr })
     await page.goto('http://localhost:3100')
-    await expect(page.locator('canvas')).toBeVisible()
+    await expect(page.locator('.table canvas')).toBeVisible()
     await page.getByLabel('Choose puzzle size or restart').click()
     await page.getByRole('button', { name: '1,000' }).click()
     await page.getByRole('button', { name: 'Start puzzle' }).click()
     await expect(page.locator('.progress')).toContainText('1,000')
-    await expect(page.locator('canvas')).toBeVisible()
+    await expect(page.locator('.table canvas')).toBeVisible()
     await page.waitForTimeout(700)
     await page.screenshot({ path: `test-results/1000-${width}.png` })
-    const canvas = page.locator('canvas')
+    const canvas = page.locator('.table canvas')
     const renderer = await canvas.evaluate((c) => {
       const gl = (c as HTMLCanvasElement).getContext('webgl2')!
       return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL)
@@ -27,7 +27,7 @@ for (const [width, height, dpr] of [
         const w = innerWidth,
           h = innerHeight
         if (action !== 'drag') return { x: w / 2, y: h / 2 }
-        for (let y = 110; y < h - 120; y += 6)
+        for (let y = c.getBoundingClientRect().top + 25; y < h - 120; y += 6)
           for (let x = 28; x < w - 28; x += 6) {
             c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }))
             if ((c as HTMLCanvasElement).style.cursor === 'grab') return { x, y }

@@ -82,7 +82,7 @@ it('requires equal rotations for neighbours and upright groups for the frame', (
   expect(puzzle.fixed.ids).toEqual([1, 0])
 })
 
-it('collects loose edges with connected pieces and restores the pre-sort state', () => {
+it('collects loose edges without moving placed pieces', () => {
   const layout = cut(50, 123)
   const puzzle = new Puzzle(
     layout,
@@ -92,15 +92,42 @@ it('collects loose edges with connected pieces and restores the pre-sort state',
   puzzle.drop(groups[0])
   groups[11].x = groups[1].x
   puzzle.drop(groups[11])
-  const before = puzzle.snapshot()
   puzzle.collectEdges()
   expect(groups.filter((g) => g.tray === EDGES)).toHaveLength(26)
   expect(groups[0].tray).toBeUndefined()
   expect(groups[11].tray).toBe(EDGES)
   groups[12].x = groups[11].x
   expect(puzzle.drop(groups[12])).toBe(groups[12])
-  puzzle.restore(before)
   expect(groups[0]).toBe(puzzle.fixed)
   expect(groups[11]).toBe(groups[1])
-  expect(groups.every((g) => !g.tray)).toBe(true)
+  expect(groups[12].tray).toBeUndefined()
+})
+
+it('lifts just one placed piece and splits disconnected neighbours after removal', () => {
+  const layout = cut(50, 123)
+  const puzzle = new Puzzle(
+    layout,
+    layout.pieces.map(({ id }) => ({ x: id * 500, y: 300 })),
+  )
+  const { groups } = puzzle
+  groups[1].x = groups[2].x = 0
+  puzzle.drop(groups[1])
+  puzzle.drop(groups[2])
+  expect(groups[0]).toBe(groups[2])
+  const middle = puzzle.lift(1, true)
+  expect(groups[0]).not.toBe(groups[2])
+  expect(middle.ids).toEqual([1])
+  puzzle.drop(middle)
+  expect(groups[0]).toBe(groups[2])
+  groups[0].y = 0
+  puzzle.drop(groups[0])
+  const single = puzzle.lift(1)
+  expect([...puzzle.fixed.ids].sort()).toEqual([0, 2])
+  single.y = 500
+  expect(puzzle.drop(single)).toBe(single)
+  expect(groups[0]).toBe(puzzle.fixed)
+  expect(groups[2]).toBe(puzzle.fixed)
+  single.y = 0
+  expect(puzzle.drop(single)).toBe(puzzle.fixed)
+  expect(puzzle.fixed.ids).toHaveLength(3)
 })
