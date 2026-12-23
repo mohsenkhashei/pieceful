@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Check, Copy, Users } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import type { Room } from '../engine/together'
@@ -23,8 +23,8 @@ export function Invite({ room, status }: { room: Room; status: Presence }) {
           ? 'Your friend is here.'
           : status === 'Waiting'
             ? paired
-              ? 'Your friend is offline.'
-              : 'Share this private link with one friend.'
+              ? 'Your friend is offline. You can keep playing on your own.'
+              : 'Keep playing while your friend joins. They’ll see your latest moves.'
             : status + '…'}
       </p>
       {!paired && (
@@ -58,6 +58,9 @@ export function Invite({ room, status }: { room: Room; status: Presence }) {
           {copied ? 'Copied' : 'Copy link'}
         </button>
       </div>
+      <form method="dialog">
+        <button className="start">Continue playing</button>
+      </form>
       <p className="hint">
         {paired
           ? 'Only the two of you can return.'
@@ -81,11 +84,22 @@ export function Tables({ invite, open }: { invite?: string; open: (room: Room) =
   const [rooms, setRooms] = useState<(Room & { created: number })[]>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const resume = useEffectEvent(open)
   useEffect(() => {
-    if (!invite)
-      api<(Room & { created: number })[]>('rooms')
-        .then(setRooms)
-        .catch((e) => setError(e.message))
+    let current = true
+    api<(Room & { created: number })[]>('rooms')
+      .then((saved) => {
+        if (!current) return
+        const existing = saved.find((room) => room.id === invite)
+        if (existing) resume(existing)
+        else setRooms(saved)
+      })
+      .catch((e) => {
+        if (current) setError(e.message)
+      })
+    return () => {
+      current = false
+    }
   }, [invite])
   async function join(id: string) {
     setBusy(true)
@@ -99,7 +113,9 @@ export function Tables({ invite, open }: { invite?: string; open: (room: Room) =
   return (
     <>
       <h2 id="title">{invite ? 'Puzzle Together' : 'Shared tables'}</h2>
-      {invite ? (
+      {!rooms ? (
+        !error && <p>Loading tables…</p>
+      ) : invite ? (
         <>
           <p>
             A friend invited you to share a puzzle. Join with this Google account to reserve your
@@ -109,7 +125,7 @@ export function Tables({ invite, open }: { invite?: string; open: (room: Room) =
             Join table
           </button>
         </>
-      ) : rooms?.length ? (
+      ) : rooms.length ? (
         rooms.map((room) => {
           const picture = roomPicture(room)
           return (
@@ -131,13 +147,7 @@ export function Tables({ invite, open }: { invite?: string; open: (room: Room) =
           )
         })
       ) : (
-        !error && (
-          <p>
-            {rooms
-              ? 'Pick a gallery picture and choose Puzzle Together to invite a friend.'
-              : 'Loading tables…'}
-          </p>
-        )
+        <p>Pick a gallery picture and choose Puzzle Together to invite a friend.</p>
       )}
       {error && <p role="alert">{error}</p>}
     </>

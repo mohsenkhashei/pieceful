@@ -114,7 +114,7 @@ Use the free plan with a D1 database named `pieceful`. Connect the GitHub reposi
 
 The Google-enabled Worker binds `ROOMS` to a SQLite Durable Object per shared table. D1 reserves the host and the first signed-in partner who accepts. The room orders moves, locks pickups and atomically saves the board and move log. Idle sockets can hibernate. Keep the SQLite migration in the Wrangler config when deploying on Workers Free. Quota exhaustion can interrupt play.
 
-1. Pick a regular picture, size and rotation, then choose **Together → Invite a friend**. Share the private link or QR code with one person.
+1. Pick a regular picture, size and rotation, then choose **Together → Start puzzle**. Play immediately. Use **Invite a friend** in the top left to share the link or QR code. Choose **Continue playing** to return to the same puzzle while your friend joins.
 2. Join with a different Google account. Try dragging different pieces at once, sorting into trays and zooming independently. A third account should be refused.
 3. Leave and return through **Gallery → Shared tables**. The last confirmed move should persist. Only one screen per account can control a given table at once. Co-op does not replace solo saves or submit leaderboard scores.
 

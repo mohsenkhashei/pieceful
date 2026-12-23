@@ -280,7 +280,7 @@ export function Setup({
         </div>
         <p className="hint" aria-live="polite">
           {together
-            ? 'Solve one puzzle together in real time. Your solo table stays saved.'
+            ? 'Start playing now. Invite a friend anytime from the top left. Your solo table stays saved.'
             : mode === 'Relax'
               ? 'No timer or score. Peek as often as you like.'
               : daily
@@ -315,7 +315,7 @@ export function Setup({
             }
           }}
         >
-          {busy ? 'Opening…' : together ? 'Invite a friend' : 'Start puzzle'} <ArrowRight />
+          {busy ? 'Opening…' : 'Start puzzle'} <ArrowRight />
         </button>
       </div>
     </>

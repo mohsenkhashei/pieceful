@@ -31,6 +31,7 @@ import {
   Puzzle,
   Expand,
   Users,
+  UserRoundPlus,
 } from 'lucide-react'
 import { WindowView, scenes, type Scene } from '../atmosphere/WindowView'
 import sceneCredits from '../atmosphere/credits.json'
@@ -249,6 +250,8 @@ function Game({ library }: { library: Library }) {
   const [notice, setNotice] = useState('')
   const [invite, setInvite] = useState<string>()
   const room = game?.room
+  const canInvite = presence === 'Waiting' && !paired
+  const roomLabel = canInvite ? 'Invite a friend' : presence === 'Waiting' ? 'Playing solo' : presence
   useEffect(() => {
     if (!library.journal.player?.google) return
     function incoming() {
@@ -397,8 +400,7 @@ function Game({ library }: { library: Library }) {
     setOutline(true)
     setBrowsing(false)
     setGame({ ...next, room: next, picture, mode: 'Relax', session: new Session(), pour: next })
-    if (next.host && !next.paired) show('invite')
-    else dialog.current.close()
+    dialog.current.close()
   }
   async function restart(options: GameOptions, together: boolean) {
     if (!library.canStart(options.picture.src)) throw Error('Guest picture limit reached.')
@@ -451,12 +453,12 @@ function Game({ library }: { library: Library }) {
       {room ? (
         <button
           className="brand pill sharedStatus"
-          title="Puzzle Together"
-          aria-label={'Puzzle Together · ' + presence}
+          title={roomLabel}
+          aria-label={'Puzzle Together · ' + roomLabel}
           onClick={() => show('invite')}
         >
-          <Users />
-          <span>{presence}</span>
+          {canInvite ? <UserRoundPlus /> : <Users />}
+          <span>{roomLabel}</span>
           <i className={presence === 'Together' ? 'jade' : 'clay'} />
         </button>
       ) : (
