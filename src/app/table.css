@@ -1,0 +1,402 @@
+:root {
+  --green: #305b46;
+  --ink: #293e32;
+  --paper: #fffaf0;
+  --inset: clamp(18px, 2.25vw, 36px);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font:
+    500 16px 'DM Sans Variable',
+    sans-serif;
+}
+main {
+  position: fixed;
+  inset: 0;
+  background: #deb179 url(/oak.webp) center/cover;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+.table {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+canvas {
+  display: block;
+  cursor: grab;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  transition:
+    background 0.15s,
+    transform 0.18s;
+  border-radius: 100px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible {
+  outline: 3px solid #245839;
+  outline-offset: 3px;
+}
+button:hover {
+  background: #e9e7d9;
+}
+button:active {
+  transform: scale(0.96);
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+button svg {
+  stroke-width: 1.9;
+  width: 21px;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 100px;
+  background: var(--paper);
+  box-shadow:
+    0 3px 6px #52290326,
+    0 8px 22px #47280c14,
+    inset 0 1px 1px white;
+  min-height: 50px;
+}
+.brand,
+.progress,
+.tools {
+  position: absolute;
+  top: max(var(--inset), env(safe-area-inset-top));
+}
+.brand {
+  left: var(--inset);
+  font:
+    550 27px 'Fraunces Variable',
+    serif;
+  letter-spacing: -1.3px;
+  margin: 0;
+  padding: 0 21px 1px 17px;
+  gap: 10px;
+  color: var(--green);
+}
+.brand svg {
+  transform: rotate(-10deg);
+}
+.progress,
+.zoom,
+.notice {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.progress {
+  gap: 10px;
+  padding: 0 21px 0 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.progress svg {
+  width: 25px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: #dfdfcf;
+  stroke-width: 3.3;
+}
+.progress circle + circle {
+  stroke: var(--green);
+  transition: stroke-dasharray 0.24s;
+}
+i,
+em {
+  font-style: normal;
+}
+.progress em,
+.progress i {
+  color: #657065;
+  font-weight: 500;
+}
+.progress em {
+  margin-left: 2px;
+}
+.tools {
+  right: var(--inset);
+  display: flex;
+  gap: 10px;
+}
+.tools button {
+  width: 50px;
+}
+.tools svg {
+  width: 23px;
+}
+.print,
+.zoom,
+.size.pill {
+  position: absolute;
+  bottom: max(var(--inset), env(safe-area-inset-bottom));
+}
+.zoom {
+  padding: 4px 7px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.zoom output {
+  text-align: center;
+  min-width: 56px;
+}
+.zoom button:last-child {
+  position: relative;
+  margin-left: 10px;
+}
+.zoom button:last-child:before {
+  position: absolute;
+  left: -5px;
+  content: '';
+  width: 1px;
+  height: 22px;
+  background: #d7d4c6;
+}
+.size.pill {
+  right: var(--inset);
+  padding: 0 17px 0 20px;
+  gap: 11px;
+  font-weight: 600;
+  min-height: 52px;
+}
+.size.pill svg:first-child {
+  color: var(--green);
+}
+.print {
+  left: calc(var(--inset) + 4px);
+  transform: rotate(-6deg);
+  padding: 9px 9px 4px;
+  display: block;
+  border-radius: 3px;
+  background: #fffdf6;
+  box-shadow:
+    0 5px 8px #48270740,
+    0 12px 24px #4529051a;
+  font:
+    560 23px/1.38 'Caveat Variable',
+    cursive;
+  color: #383831;
+}
+.print img {
+  width: 143px;
+  display: block;
+  pointer-events: none;
+}
+.print:before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 28%;
+  width: 44%;
+  height: 22px;
+  background: #f7e9bedd;
+  transform: rotate(3deg);
+  box-shadow: 0 1px 3px #392b1414;
+}
+.print svg {
+  position: absolute;
+  right: 14px;
+  top: 15px;
+  color: white;
+  opacity: 0;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.print:hover {
+  transform: rotate(-3deg) scale(1.05);
+}
+.print:hover svg {
+  opacity: 1;
+}
+.notice {
+  top: 50%;
+  translate: -50% -50%;
+  padding: 15px 24px;
+  text-align: center;
+}
+dialog {
+  padding: 0;
+  border: none;
+  border-radius: 24px;
+  background: var(--paper);
+  width: min(430px, 92vw);
+  color: inherit;
+  box-shadow: 0 10px 48px #27150044;
+}
+dialog::backdrop {
+  background: #36241366;
+  backdrop-filter: blur(5px);
+}
+article {
+  padding: 28px;
+}
+.close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+}
+h2 {
+  margin: 0 32px 16px 0;
+  font:
+    530 28px 'Fraunces Variable',
+    serif;
+  letter-spacing: -1px;
+}
+p {
+  line-height: 1.52;
+}
+.hint {
+  font-size: 14px;
+  color: #626958;
+}
+.choices {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.choices button {
+  flex: 1;
+  border: 1px solid #dcdccc;
+}
+.choices [aria-pressed='true'],
+.start {
+  background: var(--green);
+  color: white;
+}
+.start {
+  width: 100%;
+  margin-top: 22px;
+}
+.start:hover {
+  background: #204334;
+}
+.picture {
+  width: min(86vw, 110vh);
+}
+.picture img {
+  width: 100%;
+  display: block;
+  border-radius: 8px;
+}
+@media (max-width: 699px), (max-height: 539px) {
+  :root {
+    --inset: 12px;
+  }
+  .pill,
+  .size.pill {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .brand svg {
+    width: 20px;
+  }
+  .progress {
+    padding: 0 10px;
+    gap: 6px;
+    left: 53%;
+  }
+  .progress svg {
+    width: 19px;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .tools button {
+    width: 44px;
+  }
+  .tools svg {
+    width: 20px;
+  }
+  .print {
+    padding: 5px 5px 1px;
+    font-size: 14px;
+    left: 12px;
+  }
+  .print img {
+    width: 67px;
+  }
+  .print:before {
+    height: 12px;
+    top: -5px;
+  }
+  .zoom {
+    padding: 0 2px;
+    left: 51%;
+  }
+  .zoom output {
+    min-width: 40px;
+    font-size: 12px;
+  }
+  .zoom button:last-child {
+    margin-left: 0;
+  }
+  .zoom button:last-child:before {
+    left: 0;
+  }
+  .size.pill {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .size.pill svg {
+    width: 15px;
+  }
+  em,
+  .size.pill svg:first-child {
+    display: none;
+  }
+  article {
+    padding: 22px;
+  }
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .progress {
+    left: 44%;
+  }
+  .print img {
+    width: 47px;
+  }
+  .print span {
+    display: none;
+  }
+  .zoom {
+    left: 48%;
+  }
+  .zoom output {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

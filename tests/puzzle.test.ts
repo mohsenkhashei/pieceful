@@ -1,0 +1,64 @@
+import { expect, it } from 'vitest'
+import { cut, Puzzle, sizes, type Size } from '../src/engine/puzzle'
+import { scatter } from '../src/engine/layout'
+
+it('reproduces a cut and changes with the seed', () => {
+  expect(cut(50, 1)).toEqual(cut(50, 1))
+  expect(cut(50, 1)).not.toEqual(cut(50, 2))
+})
+
+it('has flat borders and matching curves at every seam', () => {
+  const { pieces, w, h, cols, rows } = cut(1000, 9)
+  for (const { id, sides } of pieces) {
+    const col = id % cols,
+      row = Math.floor(id / cols)
+    expect(sides.map((s) => s.length === 2)).toEqual([
+      !row,
+      col === cols - 1,
+      row === rows - 1,
+      !col,
+    ])
+    for (const dir of [1, 2]) {
+      if (sides[dir].length === 2) continue
+      const next = pieces[id + (dir === 1 ? 1 : cols)]
+      const opposite = [...next.sides[(dir + 2) % 4]].reverse()
+      sides[dir].forEach(([x, y], i) => {
+        expect(x).toBeCloseTo(opposite[i][0] - (dir === 2 ? w : 0))
+        expect(y).toBeCloseTo(opposite[i][1] + (dir === 1 ? h : 0))
+      })
+    }
+  }
+})
+
+it('merges only neighbours, then anchors the whole group', () => {
+  const layout = cut(50, 42)
+  const puzzle = new Puzzle(
+    layout,
+    layout.pieces.map(({ id }) => ({ x: id * 100, y: 500 })),
+  )
+  const [a, b, c] = puzzle.groups
+  a.x = c.x
+  expect(puzzle.drop(a)).toBe(a)
+  a.x = b.x + 10
+  expect(puzzle.drop(a)).toBe(b)
+  expect(puzzle.groups[0]).toBe(b)
+  b.x = 3
+  b.y = 4
+  expect(puzzle.drop(b)).toBe(puzzle.fixed)
+  expect(puzzle.fixed.ids).toEqual([1, 0])
+})
+
+it('pours all pieces into the viewport', () => {
+  for (const [width, height] of [
+    [390, 844],
+    [1366, 768],
+    [667, 375],
+    [320, 568],
+  ]) {
+    for (const size of Object.keys(sizes)) {
+      const layout = cut(Number(size) as Size, 23)
+      const positions = scatter(layout, 23, width, height)
+      expect(new Set(positions.map(({ x }, id) => x + layout.pieces[id].x)).size).toBe(+size)
+    }
+  }
+})
