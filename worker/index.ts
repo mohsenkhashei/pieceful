@@ -298,6 +298,8 @@ export default {
       const site = url.hostname.endsWith('.chatgpt.site')
       let user: string | null
       const google = !site && env.GOOGLE_CLIENT_ID
+      if (google && request.method === 'GET' && ['/privacy', '/terms'].includes(url.pathname))
+        return env.ASSETS.fetch(request)
       if (google) {
         const session = await googleSession(request, env.DB, google, env.OWNER_EMAIL)
         if (session instanceof Response) return session

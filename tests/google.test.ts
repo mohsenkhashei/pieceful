@@ -38,6 +38,7 @@ async function login(sub: string, email: string, extra: Record<string, unknown> 
   const challenge = page.headers.get('set-cookie')!.split(';')[0]
   const html = await page.text()
   expect(html).toContain('g_id_signin')
+  expect(html).toContain('href="/privacy"')
   expect(html).not.toContain('Owner key')
   const nonce = challenge.split('=')[1]
   expect(html).toContain('data-nonce="' + nonce + '"')
@@ -90,4 +91,10 @@ it('separates Google users, preserves owner-only analytics and revokes sessions 
     expect((await call('/api/me', cookie)).status).toBe(401)
   }
   expect(keys.size).toBe(3)
+})
+
+it('allows policy pages without opening the gallery or the API', async () => {
+  for (const page of ['/privacy', '/terms']) expect((await call(page)).status).toBe(200)
+  for (const path of ['/index.html', '/gallery/g-63.webp', '/api/visitors'])
+    expect((await call(path)).status).toBe(401)
 })

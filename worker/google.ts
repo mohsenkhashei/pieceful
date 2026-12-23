@@ -33,11 +33,12 @@ main{width:min(80vw,22rem);text-align:center;padding:3rem 1rem}h1{font:italic 3.
 .g_id_signin{display:grid;justify-content:center;margin:2rem 0}small{display:block;color:#586052}
 a{color:inherit}
 </style>
-<main><h1>Pieceful</h1><p>Sign in to open your puzzle table.</p>
+<main><h1>Pieceful</h1><p>Sign in to play jigsaw puzzles and keep track of your progress.</p>
 <div id="g_id_onload" data-client_id="${client}" data-nonce="${nonce}" data-callback="startSession" data-auto_prompt="false"></div>
 <div class="g_id_signin" data-type="standard" data-size="large" data-shape="pill" data-width="260"></div>
 <p role="status" id="message"></p>
 <small>We save your puzzle history and moves. Visit details are kept for 30 days unless you use Do Not Track or Global Privacy Control.</small>
+<p><small><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></small></p>
 <noscript>Enable JavaScript to play.</noscript></main>
 <script nonce="${nonce}">
 const message=document.getElementById('message')
