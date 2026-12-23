@@ -16,8 +16,8 @@ export function random(seed: number) {
   }
 }
 
-type Point = [number, number]
-type Edge = Point[]
+type ControlPoint = [number, number]
+type Edge = ControlPoint[]
 export interface Piece {
   id: number
   x: number
@@ -43,7 +43,7 @@ export function cut(size: Size, seed: number) {
     const s = ((0.9 + rand() * 0.2) * Math.min(w, h)) / Math.hypot(dx, dy)
     const d = (rand() > 0.5 ? 1 : -1) * s
     const bend = (rand() - 0.5) * 0.09
-    const p = (u: number, v: number): Point => [dx * u - dy * v, dy * u + dx * v]
+    const p = (u: number, v: number): ControlPoint => [dx * u - dy * v, dy * u + dx * v]
     const knob = (u: number, v: number) => p(c + s * u, d * v)
     return [
       p(0, 0),
@@ -59,7 +59,7 @@ export function cut(size: Size, seed: number) {
     ]
   }
   const reverse = (side: Edge, x: number, y: number): Edge =>
-    side.map(([u, v]): Point => [u - x, v - y]).reverse()
+    side.map(([u, v]): ControlPoint => [u - x, v - y]).reverse()
   const pieces: Piece[] = []
   for (let id = 0; id < size; id++) {
     const col = id % cols,
@@ -77,31 +77,92 @@ export function cut(size: Size, seed: number) {
 }
 
 export type Cut = ReturnType<typeof cut>
-// An island shares one translation from its solved coordinates.
-export type Group = { ids: number[]; x: number; y: number }
+export type Point = { x: number; y: number }
+export type Group = Point & { ids: number[]; turn: number; tray?: string }
+export const EDGES = 'Edges'
+
+export function rotate({ x, y }: Point, turns: number): Point {
+  switch (((turns % 4) + 4) % 4) {
+    case 1:
+      return { x: -y, y: x }
+    case 2:
+      return { x: -x, y: -y }
+    case 3:
+      return { x: y, y: -x }
+    default:
+      return { x, y }
+  }
+}
+
+// All members share the same rigid transform from the solved picture.
+export function turnAround(group: Group, pivot: Point, turns: number) {
+  const delta = rotate({ x: group.x - pivot.x, y: group.y - pivot.y }, turns)
+  group.x = pivot.x + delta.x
+  group.y = pivot.y + delta.y
+  group.turn = (group.turn + turns + 4) % 4
+}
 
 export class Puzzle {
-  readonly fixed: Group = { ids: [], x: 0, y: 0 }
+  fixed: Group = { ids: [], x: 0, y: 0, turn: 0 }
   readonly groups: Group[]
+  trays: string[] = []
   constructor(
     readonly layout: Cut,
-    positions: { x: number; y: number }[],
+    positions: Point[],
+    rotationSeed?: number,
   ) {
-    this.groups = positions.map(({ x, y }, id) => ({ ids: [id], x, y }))
+    const rand = random(rotationSeed ?? 0)
+    this.groups = positions.map(({ x, y }, id) => {
+      const group = { ids: [id], x, y, turn: 0 }
+      if (rotationSeed !== undefined) {
+        const piece = layout.pieces[id]
+        turnAround(
+          group,
+          { x: x + piece.x + layout.w / 2, y: y + piece.y + layout.h / 2 },
+          Math.floor(rand() * 4),
+        )
+      }
+      return group
+    })
+  }
+
+  snapshot() {
+    const copy = (g: Group) => ({ ...g, ids: [...g.ids] })
+    return {
+      fixed: copy(this.fixed),
+      loose: [...new Set(this.groups)].filter((g) => g !== this.fixed).map(copy),
+      trays: [...this.trays],
+    }
+  }
+
+  restore(state: ReturnType<Puzzle['snapshot']>) {
+    this.fixed = state.fixed
+    this.trays = state.trays
+    for (const group of [this.fixed, ...state.loose]) {
+      for (const id of group.ids) this.groups[id] = group
+    }
+  }
+
+  collectEdges() {
+    if (!this.trays.includes(EDGES)) this.trays.unshift(EDGES)
+    for (const piece of this.layout.pieces) {
+      const group = this.groups[piece.id]
+      if (group !== this.fixed && piece.neighbors.length < 4) group.tray = EDGES
+    }
   }
 
   drop(group: Group) {
-    if (group === this.fixed) return group
+    if (group === this.fixed || group.tray) return group
     const { pieces, w, h } = this.layout
     let distance = Math.min(w, h) * 0.28
     let target: Group | undefined
-    if (Math.hypot(group.x, group.y) <= distance) {
+    if (group.turn === 0 && Math.hypot(group.x, group.y) <= distance) {
       target = this.fixed
     } else {
       for (const id of group.ids) {
         for (const neighbor of pieces[id].neighbors) {
           const other = this.groups[neighbor]
-          if (other === group) continue
+          if (other === group || other.tray || other.turn !== group.turn) continue
           const gap = Math.hypot(group.x - other.x, group.y - other.y)
           if (gap <= distance) {
             target = other

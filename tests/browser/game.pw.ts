@@ -28,6 +28,10 @@ test('connect two pieces away from home and place both with one drag', async ({ 
   await expect(page.locator('.progress')).toContainText('0 / 50')
   await drag(point(48, -500, -500), point(48, 12, 5))
   await expect(page.locator('.progress')).toContainText('2 / 50')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('.progress')).toContainText('0 / 50')
+  await drag(point(48, -500, -500), point(48, 12, 5))
+  await expect(page.locator('.progress')).toContainText('2 / 50')
   // Work top to bottom through the stack so overlaps don't hide a pick.
   for (let id = 47; id >= 0; id--) {
     const from = point(id, initial[id].x, initial[id].y)
@@ -67,5 +71,109 @@ test('pinch on a touch viewport', async ({ browser }) => {
   }
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect(page.locator('output')).toHaveText('200%')
+  await page.close()
+})
+
+test('sort edges, move pieces through trays and undo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(page.locator('canvas')).toBeVisible()
+  await button('Edges').click()
+  const dock = page.locator('.dock')
+  await expect(dock).toContainText('26 pieces')
+  await button('Next tray page').click()
+  await expect(dock).toContainText('2/3')
+  await page.screenshot({ path: 'test-results/edges.png' })
+  const box = (await dock.boundingBox())!
+  const x = box.x + 45,
+    y = box.y + 80
+  async function drag(x: number, y: number, u: number, v: number) {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(u, v, { steps: 8 })
+    await page.mouse.up()
+  }
+  await drag(x, y, 720, 450)
+  await expect(dock).toContainText('25 pieces')
+  await page.keyboard.press('Control+z')
+  await expect(dock).toContainText('26 pieces')
+  await expect(dock).toContainText('2/3')
+  await drag(x, y, 720, 450)
+  await button('Switch tray').click()
+  await page.getByLabel('New tray').fill('Sky')
+  await button('Create').click()
+  await expect(dock).toContainText('Sky')
+  await drag(720, 450, x, y)
+  await expect(dock).toContainText('1 piece')
+  await button('Close tray').click()
+  await button('Trays').click()
+  await page.locator('.trayRow').filter({ hasText: 'Sky' }).click()
+  await expect(dock).toContainText('1 piece')
+  await button('Undo').click()
+  await expect(dock).toContainText('0 pieces')
+  await button('Undo').click()
+  await expect(dock).toContainText('Edges')
+  await button('Undo').click()
+  await button('Undo').click()
+  await expect(dock).toBeHidden()
+  await expect(button('Undo')).toBeDisabled()
+})
+
+test('peek dismisses itself and outlines can be hidden', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.getByLabel('Peek').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 5500 })
+  await page.getByRole('button', { name: 'How to play' }).click()
+  const outlines = page.getByLabel('Show piece outlines')
+  await outlines.uncheck()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'How to play' }).click()
+  await expect(outlines).not.toBeChecked()
+})
+
+test('Hard mode turns a piece by tap, right click and touch twist', async ({ browser }) => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  })
+  await page.goto('http://localhost:3100')
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.getByLabel('Choose puzzle size or restart').click()
+  await page.getByText('Hard · rotated').click()
+  await page.getByText('Start puzzle').click()
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.getByRole('button', { name: 'Edges', exact: true }).click()
+  const box = (await page.locator('.dock').boundingBox())!
+  await page.mouse.move(box.x + 45, box.y + 85)
+  await page.mouse.down()
+  await page.mouse.move(640, 420, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.locator('.dock')).toContainText('25 pieces')
+  const snap = () => page.screenshot({ clip: { x: 590, y: 370, width: 100, height: 100 } })
+  const before = await snap()
+  await page.touchscreen.tap(640, 420)
+  const turned = await snap()
+  expect(turned.equals(before)).toBe(false)
+  await page.keyboard.press('Control+z')
+  expect((await snap()).equals(before)).toBe(true)
+  await page.mouse.click(640, 420, { button: 'right' })
+  expect((await snap()).equals(turned)).toBe(true)
+  await page.keyboard.press('Control+z')
+  const client = await page.context().newCDPSession(page)
+  const first = { x: 640, y: 420 }
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [first, { x: 740, y: 420 }],
+  })
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [first, { x: 640, y: 520 }],
+  })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  expect((await snap()).equals(turned)).toBe(true)
   await page.close()
 })

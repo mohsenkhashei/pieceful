@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Undo2,
+  Eye,
+  Frame,
+  Layers,
+  RotateCw,
   CircleHelp,
   Maximize,
   Minimize,
@@ -13,12 +20,25 @@ import {
   Puzzle,
   Expand,
 } from 'lucide-react'
-import { sizes, type Size } from '../engine/puzzle'
+import { EDGES, sizes, type Size } from '../engine/puzzle'
 import type { start } from '../engine/table'
 
-type Panel = 'help' | 'picture' | 'size'
+import type { TrayState } from '../engine/trays'
+
+type Panel = 'help' | 'picture' | 'size' | 'trays' | 'peek'
 export default function Game() {
   const host = useRef<HTMLDivElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const [trays, setTrays] = useState<TrayState>({ names: [], page: 0, pages: 1 })
+  const [canUndo, setCanUndo] = useState(false)
+  const [name, setName] = useState('')
+  const [hard, setHard] = useState(false)
+  const [outline, setOutline] = useState(true)
+  const active = trays.names.find((t) => t.name === trays.active)
+  const duplicate = [EDGES, ...trays.names.map((t) => t.name)].some(
+    (n) => n.toLowerCase() === name.trim().toLowerCase(),
+  )
   const table = useRef<Awaited<ReturnType<typeof start>>>(undefined)
   const dialog = useRef<HTMLDialogElement>(null)
   const [panel, setPanel] = useState<Panel>('help')
@@ -27,7 +47,11 @@ export default function Game() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [zoom, setZoom] = useState(100)
   const [placed, setPlaced] = useState(0)
-  const [game, setGame] = useState<{ size: Size; seed: number }>({ size: 50, seed: 248 })
+  const [game, setGame] = useState<{ size: Size; seed: number; hard: boolean }>({
+    size: 50,
+    seed: 248,
+    hard: false,
+  })
   const [size, setSize] = useState<Size>(50)
   useEffect(() => {
     const controller = new AbortController()
@@ -36,12 +60,34 @@ export default function Game() {
     document.addEventListener('fullscreenchange', () => setExpanded(!!document.fullscreenElement), {
       signal,
     })
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (
+          !dialog.current?.open &&
+          (e.ctrlKey || e.metaKey) &&
+          e.key.toLowerCase() === 'z' &&
+          !e.shiftKey
+        ) {
+          e.preventDefault()
+          table.current?.undo()
+        }
+      },
+      { signal },
+    )
     async function init() {
       const engine = await import('../engine/table')
       if (signal.aborted) return
       const instance = await engine.start(
         host.current!,
-        { ...game, onPlaced: setPlaced, onZoom: setZoom },
+        {
+          ...game,
+          onPlaced: setPlaced,
+          onZoom: setZoom,
+          onUndo: setCanUndo,
+          dock: dock.current!,
+          onTrays: setTrays,
+        },
         signal,
       )
       if (!instance || signal.aborted) return
@@ -55,6 +101,7 @@ export default function Game() {
       }
     })
     return () => {
+      clearTimeout(timer.current)
       controller.abort()
       table.current = undefined
     }
@@ -62,15 +109,25 @@ export default function Game() {
 
   function show(which: Panel) {
     setPanel(which)
+    setHard(game.hard)
+    setName('')
+    if (which === 'peek') timer.current = window.setTimeout(() => dialog.current?.close(), 4000)
     setSize(game.size)
     dialog.current?.showModal()
+  }
+  function openTray(name: string) {
+    dialog.current?.close()
+    table.current?.tray(name)
   }
   function restart() {
     dialog.current?.close()
     setStatus('loading')
     setZoom(100)
     setPlaced(0)
-    setGame({ size, seed: crypto.getRandomValues(new Uint32Array(1))[0] })
+    setTrays({ names: [], page: 0, pages: 1 })
+    setCanUndo(false)
+    setOutline(true)
+    setGame({ size, hard, seed: crypto.getRandomValues(new Uint32Array(1))[0] })
   }
   return (
     <main>
@@ -139,6 +196,70 @@ export default function Game() {
         <span>Amalfi Coast</span>
         <Expand size={16} />
       </button>
+      <div ref={dock} className="dock" hidden={!trays.active}>
+        <div className="trayHead">
+          <button aria-label="Switch tray" onClick={() => show('trays')}>
+            <strong>{active?.name}</strong>
+            <ChevronDown />
+          </button>
+          <span role="status">
+            {active?.count} {active?.count === 1 ? 'piece' : 'pieces'}
+          </span>
+          <div className="spacer" />
+          {trays.pages > 1 && (
+            <>
+              <button
+                aria-label="Previous tray page"
+                disabled={!trays.page}
+                onClick={() => table.current?.flip(-1)}
+              >
+                <ChevronLeft />
+              </button>
+              <span>
+                {trays.page + 1}/{trays.pages}
+              </span>
+              <button
+                aria-label="Next tray page"
+                disabled={trays.page + 1 >= trays.pages}
+                onClick={() => table.current?.flip(1)}
+              >
+                <ChevronRight />
+              </button>
+            </>
+          )}
+          <button aria-label="Close tray" onClick={() => table.current?.tray()}>
+            <X />
+          </button>
+        </div>
+        {active?.count === 0 && <span className="dropHint">Drag pieces here</span>}
+      </div>
+      <div className="actions pill">
+        <button
+          aria-label="Undo"
+          title="Undo (Ctrl or ⌘ Z)"
+          disabled={!canUndo}
+          onClick={() => table.current?.undo()}
+        >
+          <Undo2 />
+          <span>Undo</span>
+        </button>
+        <button aria-label="Peek" title="Peek for four seconds" onClick={() => show('peek')}>
+          <Eye />
+          <span>Peek</span>
+        </button>
+        <button
+          aria-label="Edges"
+          title="Collect loose edge pieces"
+          onClick={() => table.current?.tray(EDGES, true)}
+        >
+          <Frame />
+          <span>Edges</span>
+        </button>
+        <button aria-label="Trays" title="Sorting trays" onClick={() => show('trays')}>
+          <Layers />
+          <span>Trays</span>
+        </button>
+      </div>
       <div className="zoom pill">
         <button
           aria-label="Zoom out"
@@ -166,7 +287,7 @@ export default function Game() {
         aria-label="Choose puzzle size or restart"
         onClick={() => show('size')}
       >
-        <Puzzle />
+        {game.hard ? <RotateCw /> : <Puzzle />}
         <span>
           {game.size.toLocaleString('en-US')} <em>pieces</em>
         </span>
@@ -175,7 +296,8 @@ export default function Game() {
       <dialog
         ref={dialog}
         aria-labelledby="title"
-        className={panel}
+        className={panel === 'peek' ? 'picture peek' : panel}
+        onClose={() => clearTimeout(timer.current)}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close()
         }}
@@ -184,17 +306,56 @@ export default function Game() {
           <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
             <X />
           </button>
-          {panel === 'picture' ? (
+          {panel === 'trays' ? (
+            <>
+              <h2 id="title">Sorting trays</h2>
+              <p>Open a tray, then drag pieces in or out.</p>
+              {trays.names.map((t) => (
+                <button key={t.name} className="trayRow" onClick={() => openTray(t.name)}>
+                  <Layers />
+                  {t.name}
+                  <span>{t.count}</span>
+                  <ChevronRight />
+                </button>
+              ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (name.trim() && !duplicate) openTray(name.trim())
+                }}
+              >
+                <label htmlFor="trayName">New tray</label>
+                <div className="trayForm">
+                  <input
+                    id="trayName"
+                    placeholder="Sky, flowers, rooftops…"
+                    maxLength={24}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <button className="start" disabled={!name.trim() || duplicate}>
+                    Create
+                  </button>
+                </div>
+                {duplicate && (
+                  <p className="hint" role="alert">
+                    Choose another name. This one is already in use.
+                  </p>
+                )}
+              </form>
+            </>
+          ) : panel === 'picture' || panel === 'peek' ? (
             <>
               <h2 id="title">Amalfi Coast</h2>
+              {panel === 'peek' && <div className="countdown" />}
               <img src="/coast.webp" alt="Amalfi Coast puzzle reference" />
             </>
           ) : panel === 'help' ? (
             <>
               <h2 id="title">How to play</h2>
               <p>
-                <b>Pick up a piece</b> and drag it near its spot on the picture or next to a
-                matching piece. Connected pieces move together.
+                <b>Pick up a piece</b> and drag it near its outline or next to a matching piece.
+                Connected pieces move together.
               </p>
               <p>
                 <b>Drag the table</b> to look around. Pinch, scroll or double-tap the table to zoom.
@@ -204,6 +365,25 @@ export default function Game() {
                 <b>Tap the photo</b> for a closer look. The counter tracks pieces placed in the
                 frame.
               </p>
+              <p>
+                <b>Make a pile</b> by overlapping loose pieces. Use Edges to collect the border or
+                Trays to sort your own groups.
+              </p>
+              <p>
+                <b>In Hard mode</b>, tap or right-click a piece to rotate it. On touch, hold it with
+                one finger and twist with a second.
+              </p>
+              <label className="outlines">
+                <input
+                  type="checkbox"
+                  checked={outline}
+                  onChange={(e) => {
+                    setOutline(e.target.checked)
+                    table.current?.outlines(e.target.checked)
+                  }}
+                />{' '}
+                Show piece outlines
+              </label>
               <p className="hint">This build doesn’t save progress yet.</p>
             </>
           ) : (
@@ -216,6 +396,15 @@ export default function Game() {
                     {(+n).toLocaleString('en-US')}
                   </button>
                 ))}
+              </div>
+              <p>Piece rotation</p>
+              <div className="choices">
+                <button aria-pressed={!hard} onClick={() => setHard(false)}>
+                  Easy · upright
+                </button>
+                <button aria-pressed={hard} onClick={() => setHard(true)}>
+                  Hard · rotated
+                </button>
               </div>
               <p className="hint">Starting over will clear your current table.</p>
               <button className="start" onClick={restart}>

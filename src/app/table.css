@@ -400,3 +400,175 @@ p {
     transition: none !important;
   }
 }
+.actions {
+  position: absolute;
+  bottom: max(var(--inset), env(safe-area-inset-bottom));
+  left: calc(50% - 114px);
+  translate: -50% 0;
+  gap: 4px;
+  padding: 4px 9px;
+}
+.actions button {
+  padding: 0 12px;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.actions svg,
+.trayRow svg {
+  color: var(--green);
+}
+.zoom {
+  left: calc(50% + 202px);
+}
+.dock {
+  position: absolute;
+  width: min(820px, calc(100% - 24px));
+  height: 132px;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(max(var(--inset), env(safe-area-inset-top)) + 65px);
+  pointer-events: none;
+  font-size: 14px;
+}
+.trayHead,
+.trayHead button,
+.trayRow,
+.trayForm,
+.outlines {
+  display: flex;
+  align-items: center;
+}
+.trayHead {
+  padding: 0 5px;
+}
+.trayHead button {
+  pointer-events: auto;
+  gap: 4px;
+}
+.trayHead button:first-child {
+  padding: 0 10px;
+  min-width: 0;
+}
+.trayHead strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trayHead span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.spacer {
+  flex: 1;
+}
+.dropHint {
+  display: block;
+  color: white;
+  text-align: center;
+  line-height: 80px;
+}
+.trayRow {
+  gap: 12px;
+  width: 100%;
+  padding: 0 10px;
+  overflow-wrap: anywhere;
+}
+.trayRow span {
+  margin-left: auto;
+}
+.trays form {
+  margin-top: 20px;
+}
+.trayForm {
+  gap: 10px;
+  margin-top: 6px;
+}
+.trayForm input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 12px;
+  padding: 11px;
+  font: inherit;
+  border: 1px solid #938975;
+  background: white;
+}
+.trayForm .start {
+  margin: 0;
+  width: auto;
+  padding: 0 16px;
+}
+.outlines {
+  gap: 8px;
+  cursor: pointer;
+}
+.outlines input {
+  accent-color: var(--green);
+  width: 19px;
+  height: 19px;
+}
+.countdown {
+  height: 3px;
+  background: var(--green);
+  transform-origin: left;
+  animation: count 4s linear forwards;
+}
+@keyframes count {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 1100px) {
+  .actions span {
+    display: none;
+  }
+  .actions button {
+    padding: 0;
+  }
+  .actions {
+    left: calc(50% - 112px);
+    padding: 4px 7px;
+    gap: 0;
+  }
+  .zoom {
+    left: calc(50% + 100px);
+  }
+}
+@media (max-width: 880px), (max-height: 539px) {
+  .actions {
+    left: 50%;
+    padding: 1px 4px;
+    bottom: calc(max(var(--inset), env(safe-area-inset-bottom)) + 59px);
+  }
+  .actions span {
+    display: none;
+  }
+  .actions button {
+    padding: 0;
+  }
+  .zoom {
+    left: 50%;
+  }
+  .dock {
+    height: 110px;
+    top: calc(max(var(--inset), env(safe-area-inset-top)) + 54px);
+    font-size: 13px;
+  }
+  .dropHint {
+    line-height: 60px;
+  }
+}
+@media (max-height: 539px) and (min-width: 610px) {
+  .actions {
+    bottom: var(--inset);
+    left: calc(50% - 92px);
+  }
+  .zoom {
+    left: calc(50% + 99px);
+  }
+}
+@media (max-width: 380px) {
+  .trayHead span[role='status'] {
+    font-size: 11px;
+  }
+}

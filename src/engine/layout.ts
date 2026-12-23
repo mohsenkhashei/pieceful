@@ -18,6 +18,8 @@ export function scatter(layout: Cut, seed: number, width: number, height: number
     ph = layout.h * scale
   const small = width < 700 || height < 540
   const margin = small ? 8 : 16
+  const stacked = width <= 880 && !(height < 540 && width >= 610)
+  const bar = stacked ? 115 : width <= 1100 || height < 540 ? 220 : 330
   const many = layout.pieces.length === 1000
   const rightSpace = (small ? 80 : 198) + (many ? 23 : 0)
   const cells = new Map<string, number[][]>()
@@ -39,8 +41,8 @@ export function scatter(layout: Cut, seed: number, width: number, height: number
       )
         continue
       if (
-        height - v < (small ? 70 : 102) + ph * 0.5 &&
-        (dx < (small ? 92 : 125) + pw * 0.5 || width - u < rightSpace + pw * 0.5)
+        (height - v < (small ? 70 : 102) + ph * 0.5 && width - u < rightSpace + pw * 0.5) ||
+        (height - v < (small ? 70 : 102) + (stacked ? 60 : 0) + ph * 0.5 && dx < bar + pw * 0.5)
       )
         continue
       if (u < (small ? 89 : 205) + pw * 0.5 && height - v < (small ? 82 : 176) + ph * 0.5) continue

@@ -1,11 +1,27 @@
 import { Application, Container, Sprite } from 'pixi.js'
 import gsap from 'gsap'
-import { bake, board } from './atlas'
+import { bake, board, footprint } from './atlas'
 import { fit, scatter } from './layout'
-import { cut, HEIGHT, Puzzle, WIDTH, type Group, type Size } from './puzzle'
+import {
+  cut,
+  HEIGHT,
+  Puzzle,
+  WIDTH,
+  rotate,
+  turnAround,
+  EDGES,
+  type Point,
+  type Group,
+  type Size,
+} from './puzzle'
 
-type Point = { x: number; y: number }
+import { createRack, type TrayState } from './trays'
+
 type Options = {
+  hard: boolean
+  dock: HTMLElement
+  onTrays: (trays: TrayState) => void
+  onUndo: (enabled: boolean) => void
   seed: number
   size: Size
   onZoom: (value: number) => void
@@ -33,7 +49,8 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     app.destroy(true)
     return
   }
-  const { canvas, stage } = app
+  const { canvas } = app
+  const stage = app.stage.addChild(new Container())
   canvas.setAttribute('aria-label', 'Amalfi Coast puzzle table')
   host.append(canvas)
   const { size, seed, onZoom, onPlaced } = options
@@ -41,21 +58,34 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   const puzzle = new Puzzle(
     layout,
     scatter(layout, seed ^ 751, host.clientWidth, host.clientHeight),
+    options.hard ? seed ^ 204 : undefined,
   )
   const { w, h, pieces } = layout
   const atlas = bake(layout, image)
-  const frame = stage.addChild(new Sprite(board(image)))
+  const frame = stage.addChild(new Sprite(board()))
   frame.position.set(-40, -40)
+  const outline = stage.addChild(new Sprite(footprint(layout, atlas)))
   const fixed = stage.addChild(new Container())
   const loose = stage.addChild(new Container<Sprite>())
-  const sprites = pieces.map(({ id, x, y }) => {
+  const sprites = pieces.map(({ id }) => {
     const sprite = loose.addChild(new Sprite(atlas.pieces[id].texture))
     sprite.label = String(id)
-    sprite.pivot.set(atlas.pad, atlas.pad)
-    sprite.position.set(x + puzzle.groups[id].x, y + puzzle.groups[id].y)
+    sprite.pivot.set(atlas.pad + w / 2, atlas.pad + h / 2)
     return sprite
   })
-  let base = fit(host.clientWidth, host.clientHeight)
+  const rack = createRack(puzzle, app.stage, sprites, options.dock, (state) => {
+    options.onTrays(state)
+    // Keep the top row available for drops while the sorting tray is open.
+    const height = app.screen.height
+    const top = state.active ? options.dock.getBoundingClientRect().bottom + 14 : 0
+    const bottom = height - (height < 540 ? 74 : 110)
+    base = fit(app.screen.width, height)
+    if (top) base = Math.min(base, Math.max(90, bottom - top) / HEIGHT)
+    centerY = Math.max(height / 2, top + (HEIGHT * base) / 2)
+  })
+  const carry = app.stage.addChild(new Container())
+  let base = fit(host.clientWidth, host.clientHeight),
+    centerY = host.clientHeight / 2
   const camera = { x: WIDTH / 2, y: HEIGHT / 2, zoom: 1 }
   let raf = 0
   let focus: Point | undefined
@@ -79,17 +109,19 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     const scale = base * camera.zoom
     stage.scale.set(scale)
     stage.pivot.set(camera.x, camera.y)
-    stage.position.set(app.screen.width / 2, app.screen.height / 2)
+    stage.position.set(app.screen.width / 2, centerY)
+    carry.scale.copyFrom(stage.scale)
+    carry.pivot.copyFrom(stage.pivot)
+    carry.position.copyFrom(stage.position)
     const left = camera.x - app.screen.width / (2 * scale),
-      top = camera.y - app.screen.height / (2 * scale)
+      top = camera.y - centerY / scale
     const right = 2 * camera.x - left,
-      bottom = 2 * camera.y - top
+      bottom = top + app.screen.height / scale
+    const radius = Math.max(w, h)
     for (const s of sprites) {
+      if (s.parent === rack.storage) continue
       s.visible =
-        s.x + 1.6 * w > left &&
-        s.x - 0.6 * w < right &&
-        s.y + 1.6 * h > top &&
-        s.y - 0.6 * h < bottom
+        s.x + radius > left && s.x - radius < right && s.y + radius > top && s.y - radius < bottom
     }
     app.render()
   }
@@ -101,83 +133,168 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   function world(p: Point) {
     return {
       x: camera.x + (p.x - app.screen.width / 2) / (base * camera.zoom),
-      y: camera.y + (p.y - app.screen.height / 2) / (base * camera.zoom),
+      y: camera.y + (p.y - centerY) / (base * camera.zoom),
     }
   }
   function hit(p: Point) {
+    if (rack.contains(p)) return rack.hit(p)?.ids[0]
+    const pos = world(p)
+    const radius = Math.max(w, h)
     for (let i = loose.children.length - 1; i >= 0; i--) {
       const s = loose.children[i]
-      const dx = p.x - s.x,
-        dy = p.y - s.y
-      if (dx < -atlas.pad || dy < -atlas.pad || dx > w + atlas.pad || dy > h + atlas.pad) continue
+      const x = pos.x - s.x,
+        y = pos.y - s.y
+      if (Math.abs(x) > radius || Math.abs(y) > radius) continue
       const id = Number(s.label)
-      if (atlas.ctx.isPointInPath(atlas.pieces[id].path, dx, dy)) return puzzle.groups[id]
+      const local = rotate({ x, y }, -puzzle.groups[id].turn)
+      if (atlas.ctx.isPointInPath(atlas.pieces[id].path, local.x + w / 2, local.y + h / 2))
+        return id
     }
   }
-  let held: Group | undefined
-  const anchor = { x: 0, y: 0 }
-  const lift = { amount: 0 }
-  const shadow = stage.addChild(new Container())
-  const picked = stage.addChild(new Container())
-  shadow.tint = 0x321d09
-  function silhouette(parent: Container, id: number) {
-    const copy = parent.addChild(new Sprite(sprites[id].texture))
-    copy.pivot.set(atlas.pad, atlas.pad)
-    return copy
-  }
-  function moveGroup(group: Group, amount = 0) {
-    shadow.position.set(group.x, group.y + 2 / base / camera.zoom)
-    shadow.alpha = amount * 0.27
-    const factor = 1 + amount * 0.035
-    for (const id of group.ids) {
-      const sprite = sprites[id]
-      sprite.scale.set(factor)
-      sprite.x = group.x + anchor.x + (pieces[id].x - anchor.x) * factor
-      sprite.y =
-        group.y +
-        anchor.y +
-        (pieces[id].y - anchor.y) * factor -
-        (amount * 5) / base / Math.max(1, camera.zoom)
+  function save() {
+    return {
+      state: puzzle.snapshot(),
+      order: [...loose.children, ...rack.storage.children].map((s) => Number(s.label)),
+      active: rack.active,
+      page: rack.page,
     }
+  }
+  const history: ReturnType<typeof save>[] = []
+  function remember() {
+    history.push(save())
+    if (history.length > 50) history.shift()
+    options.onUndo(true)
+  }
+  function place(id: number) {
+    const g = puzzle.groups[id],
+      s = sprites[id]
+    const parent = g.tray ? rack.storage : g === puzzle.fixed ? fixed : loose
+    parent.addChild(s)
+    s.scale.set(1)
+    s.angle = g.turn * 90
+    const c = center(id)
+    s.position.set(c.x, c.y)
+  }
+  function center(id: number) {
+    const g = puzzle.groups[id]
+    const delta = rotate({ x: pieces[id].x + w / 2, y: pieces[id].y + h / 2 }, g.turn)
+    return { x: g.x + delta.x, y: g.y + delta.y }
+  }
+  function undo() {
+    if (pointers.size) return
+    const previous = history.pop()
+    if (!previous) return
+    puzzle.restore(previous.state)
+    for (const { id } of pieces) if (puzzle.groups[id] === puzzle.fixed) place(id)
+    for (const id of previous.order) place(id)
+    rack.show(previous.active, previous.page)
+    onPlaced(puzzle.fixed.ids.length)
+    options.onUndo(history.length > 0)
     invalidate()
   }
-  function grab(group: Group, p: Point) {
-    held = group
-    anchor.x = p.x - group.x
-    anchor.y = p.y - group.y
-    for (const id of group.ids) {
-      silhouette(shadow, id).position.set(pieces[id].x, pieces[id].y)
-      picked.addChild(sprites[id])
+  function tray(name?: string, collect = false) {
+    if (pointers.size) return
+    if (
+      collect &&
+      (!puzzle.trays.includes(EDGES) ||
+        pieces.some(
+          ({ id, neighbors }) =>
+            neighbors.length < 4 &&
+            puzzle.groups[id] !== puzzle.fixed &&
+            puzzle.groups[id].tray !== EDGES,
+        ))
+    ) {
+      remember()
+      puzzle.collectEdges()
+      name = EDGES
+      // Sort by the pile they came from, never by their answer in the picture.
+      const edges = [...new Set(puzzle.groups)].filter((g) => g.tray === EDGES)
+      edges.sort((a, b) => sprites[a.ids[0]].x - sprites[b.ids[0]].x)
+      for (const g of edges) for (const id of g.ids) place(id)
+    } else if (name && !puzzle.trays.includes(name)) {
+      remember()
+      puzzle.trays.push(name)
     }
-    moveGroup(group)
-    canvas.style.cursor = 'grabbing'
-    gsap.to(lift, {
-      amount: 1,
-      duration: speed * 0.5,
-      onUpdate: () => moveGroup(group, lift.amount),
-    })
+    rack.show(name)
+    invalidate()
   }
-  function release() {
+  let held: Group | undefined
+  let pickedId = 0,
+    slot = -1
+  let anchor = { x: 0, y: 0 }
+  const lift = { amount: 0 }
+  const shadow = carry.addChild(new Container())
+  const picked = carry.addChild(new Container())
+  shadow.tint = 0x321d09
+  function silhouette(parent: Container, id: number) {
+    const s = parent.addChild(new Sprite(sprites[id].texture))
+    s.pivot.copyFrom(sprites[id].pivot)
+    s.angle = sprites[id].angle
+    return s
+  }
+  function moveGroup(group: Group) {
+    shadow.alpha = lift.amount * 0.27
+    const pivot = center(pickedId)
+    const factor = 1 + lift.amount * 0.035
+    group.ids.forEach((id, i) => {
+      const c = center(id),
+        s = sprites[id],
+        copy = shadow.children[i]
+      copy.position.set(c.x, c.y + 2 / base / camera.zoom)
+      copy.angle = s.angle = group.turn * 90
+      s.scale.set(factor)
+      s.x = pivot.x + (c.x - pivot.x) * factor
+      s.y = pivot.y + (c.y - pivot.y) * factor - (lift.amount * 5) / base / Math.max(1, camera.zoom)
+    })
+    invalidate()
+  }
+  function grab(id: number, p: Point) {
+    remember()
+    const g = puzzle.groups[id]
+    held = g
+    pickedId = id
+    slot = g.tray ? Math.min(...g.ids.map((i) => rack.storage.getChildIndex(sprites[i]))) : -1
+    if (g.tray) {
+      const c = center(id)
+      g.x += p.x - c.x
+      g.y += p.y - c.y
+      g.tray = undefined
+    }
+    anchor = { x: p.x - g.x, y: p.y - g.y }
+    for (const member of g.ids) {
+      silhouette(shadow, member)
+      picked.addChild(sprites[member])
+    }
+    moveGroup(g)
+    canvas.style.cursor = 'grabbing'
+    gsap.to(lift, { amount: 1, duration: speed * 0.5, onUpdate: () => moveGroup(g) })
+  }
+  function release(p: Point, turns = 0, cancel = false) {
     if (!held) return
     const moving = held
     held = undefined
     gsap.killTweensOf(lift)
     lift.amount = 0
-    const target = puzzle.drop(moving)
     for (const copy of shadow.removeChildren()) copy.destroy()
-    moveGroup({ ...target, ids: moving.ids })
-    for (const id of moving.ids) {
-      ;(target === puzzle.fixed ? fixed : loose).addChild(sprites[id])
+    if (cancel) {
+      undo()
+      return
     }
-    if (target === puzzle.fixed) {
-      onPlaced(target.ids.length)
+    if (turns) turnAround(moving, center(pickedId), turns)
+    if (rack.contains(p)) moving.tray = rack.active
+    const target = puzzle.drop(moving)
+    for (const id of moving.ids) place(id)
+    if (moving.tray && slot >= 0) {
+      moving.ids.forEach((id, i) => rack.storage.setChildIndex(sprites[id], slot + i))
     }
+    if (moving.tray && slot < 0) rack.show(moving.tray, Infinity)
+    else if (rack.active) rack.refresh()
+    if (target === puzzle.fixed) onPlaced(target.ids.length)
+    invalidate()
     if (target !== moving && motion) {
       const glow = stage.addChild(new Container())
       glow.blendMode = 'add'
-      for (const id of moving.ids) {
-        silhouette(glow, id).position.copyFrom(sprites[id].position)
-      }
+      for (const id of moving.ids) silhouette(glow, id).position.copyFrom(sprites[id].position)
       gsap.fromTo(
         glow,
         { alpha: 0.36 },
@@ -207,7 +324,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   function clampZoom(z: number) {
     return Math.min(10, Math.max(0.35, z))
   }
-  function zoom(factor: number, p: Point = { x: app.screen.width / 2, y: app.screen.height / 2 }) {
+  function zoom(factor: number, p: Point = { x: app.screen.width / 2, y: centerY }) {
     if (pointers.size) return
     gsap.killTweensOf(camera)
     zoomTarget = clampZoom(zoomTarget * factor)
@@ -221,10 +338,13 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       maxX = WIDTH,
       maxY = HEIGHT
     for (const s of sprites) {
-      minX = Math.min(minX, s.x - atlas.pad)
-      minY = Math.min(minY, s.y - atlas.pad)
-      maxX = Math.max(maxX, s.x + w + atlas.pad)
-      maxY = Math.max(maxY, s.y + h + atlas.pad)
+      if (s.parent === rack.storage) continue
+      const dx = (s.angle % 180 ? h : w) / 2 + atlas.pad,
+        dy = (s.angle % 180 ? w : h) / 2 + atlas.pad
+      minX = Math.min(minX, s.x - dx)
+      minY = Math.min(minY, s.y - dy)
+      maxX = Math.max(maxX, s.x + dx)
+      maxY = Math.max(maxY, s.y + dy)
     }
     const extentX = Math.max(WIDTH / 2 - minX, maxX - WIDTH / 2)
     const extentY = Math.max(HEIGHT / 2 - minY, maxY - HEIGHT / 2)
@@ -248,17 +368,36 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   let tap: Point | undefined,
     lastTap: Point | undefined,
     lastTime = 0
+  let twist = 0
   function pinch() {
     const [a, b] = pointers.values()
     return {
       x: (a.x + b.x) / 2,
       y: (a.y + b.y) / 2,
+      angle: Math.atan2(b.y - a.y, b.x - a.x),
       d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
     }
   }
   function point(e: MouseEvent) {
     return { x: e.clientX, y: e.clientY }
   }
+  canvas.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (!options.hard) return
+      e.preventDefault()
+      if (pointers.size) return
+      stop()
+      const p = point(e),
+        id = hit(p)
+      if (id !== undefined) {
+        grab(id, world(p))
+        release(p, 1)
+        canvas.style.cursor = 'grab'
+      }
+    },
+    { signal },
+  )
   canvas.addEventListener(
     'pointerdown',
     (e) => {
@@ -271,13 +410,13 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       lastMove = e.timeStamp
       if (pointers.size === 2) {
         tap = undefined
-        release()
+        twist = 0
+        if (held && !options.hard) release([...pointers.values()][0])
         return
       }
-      const pos = world(p)
-      const group = hit(pos)
-      tap = group ? undefined : p
-      if (group) grab(group, pos)
+      const id = hit(p)
+      tap = p
+      if (id !== undefined) grab(id, world(p))
       else canvas.style.cursor = 'grabbing'
     },
     { signal },
@@ -288,7 +427,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       const p = point(e)
       const prev = pointers.get(e.pointerId)
       if (!prev) {
-        if (!pointers.size) canvas.style.cursor = hit(world(p)) ? 'grab' : 'move'
+        if (!pointers.size) canvas.style.cursor = hit(p) !== undefined ? 'grab' : 'move'
         return
       }
       if (pointers.size === 2) {
@@ -296,6 +435,19 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
           origin = world(old)
         pointers.set(e.pointerId, p)
         const next = pinch()
+        if (held) {
+          const delta = next.angle - old.angle
+          twist += Math.atan2(Math.sin(delta), Math.cos(delta))
+          if (Math.abs(twist) >= Math.PI * 0.28) {
+            const direction = Math.sign(twist)
+            turnAround(held, center(pickedId), direction)
+            twist -= (direction * Math.PI) / 2
+            const first = world([...pointers.values()][0])
+            anchor = { x: first.x - held.x, y: first.y - held.y }
+            moveGroup(held)
+          }
+          return
+        }
         camera.zoom = zoomTarget = clampZoom((camera.zoom * next.d) / old.d)
         const now = world(next)
         camera.x += origin.x - now.x
@@ -309,7 +461,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       if (held) {
         held.x = pos.x - anchor.x
         held.y = pos.y - anchor.y
-        moveGroup(held, lift.amount)
+        moveGroup(held)
       } else {
         const dx = (prev.x - p.x) / base / camera.zoom,
           dy = (prev.y - p.y) / base / camera.zoom
@@ -324,8 +476,15 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
     { signal },
   )
   function up(e: PointerEvent) {
-    if (!pointers.delete(e.pointerId) || pointers.size) return
-    if (held) release()
+    if (!pointers.delete(e.pointerId)) return
+    if (pointers.size) {
+      if (held) {
+        const first = world([...pointers.values()][0])
+        anchor = { x: first.x - held.x, y: first.y - held.y }
+      }
+      return
+    }
+    if (held) release(point(e), options.hard && tap ? 1 : 0, e.type !== 'pointerup')
     else if (tap && e.type === 'pointerup') {
       if (
         lastTap &&
@@ -369,7 +528,7 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
   const observer = new ResizeObserver(() => {
     if (host.clientWidth === app.screen.width && host.clientHeight === app.screen.height) return
     app.renderer.resize(host.clientWidth, host.clientHeight)
-    base = fit(host.clientWidth, host.clientHeight)
+    rack.refresh()
     reset()
     invalidate()
   })
@@ -380,13 +539,30 @@ export async function start(host: HTMLElement, options: Options, signal: AbortSi
       observer.disconnect()
       gsap.killTweensOf([camera, lift, ...stage.children])
       cancelAnimationFrame(raf)
-      const frameSource = frame.texture.source
+      const frameSource = frame.texture.source,
+        outlineSource = outline.texture.source
       app.destroy(true, { children: true, texture: true })
       frameSource.destroy()
+      outlineSource.destroy()
       atlas.source.destroy()
     },
     { once: true },
   )
+  for (const { id } of pieces) place(id)
+  rack.show()
   draw()
-  return { zoom, reset }
+  return {
+    zoom,
+    reset,
+    undo,
+    tray,
+    flip(by: number) {
+      rack.flip(by)
+      invalidate()
+    },
+    outlines(visible: boolean) {
+      outline.visible = visible
+      invalidate()
+    },
+  }
 }

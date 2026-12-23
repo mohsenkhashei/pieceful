@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cut, Puzzle, sizes, type Size } from '../src/engine/puzzle'
+import { cut, Puzzle, sizes, turnAround, EDGES, type Size } from '../src/engine/puzzle'
 import { scatter } from '../src/engine/layout'
 
 it('reproduces a cut and changes with the seed', () => {
@@ -61,4 +61,46 @@ it('pours all pieces into the viewport', () => {
       expect(new Set(positions.map(({ x }, id) => x + layout.pieces[id].x)).size).toBe(+size)
     }
   }
+})
+
+it('requires equal rotations for neighbours and upright groups for the frame', () => {
+  const layout = cut(50, 42)
+  const puzzle = new Puzzle(
+    layout,
+    layout.pieces.map(({ id }) => ({ x: 200 * id, y: 400 })),
+  )
+  const [a, b] = puzzle.groups
+  b.x = a.x
+  turnAround(a, a, 1)
+  expect(puzzle.drop(a)).toBe(a)
+  turnAround(b, b, 1)
+  expect(puzzle.drop(a)).toBe(b)
+  b.x = b.y = 0
+  expect(puzzle.drop(b)).toBe(b)
+  turnAround(b, b, -1)
+  expect(puzzle.drop(b)).toBe(puzzle.fixed)
+  expect(puzzle.fixed.ids).toEqual([1, 0])
+})
+
+it('collects loose edges with connected pieces and restores the pre-sort state', () => {
+  const layout = cut(50, 123)
+  const puzzle = new Puzzle(
+    layout,
+    layout.pieces.map(({ id }) => ({ x: 200 * id, y: 0 })),
+  )
+  const { groups } = puzzle
+  puzzle.drop(groups[0])
+  groups[11].x = groups[1].x
+  puzzle.drop(groups[11])
+  const before = puzzle.snapshot()
+  puzzle.collectEdges()
+  expect(groups.filter((g) => g.tray === EDGES)).toHaveLength(26)
+  expect(groups[0].tray).toBeUndefined()
+  expect(groups[11].tray).toBe(EDGES)
+  groups[12].x = groups[11].x
+  expect(puzzle.drop(groups[12])).toBe(groups[12])
+  puzzle.restore(before)
+  expect(groups[0]).toBe(puzzle.fixed)
+  expect(groups[11]).toBe(groups[1])
+  expect(groups.every((g) => !g.tray)).toBe(true)
 })
