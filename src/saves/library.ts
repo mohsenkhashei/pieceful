@@ -67,7 +67,13 @@ export class Library {
       const saved = await get(this.key, store)
       this.profile = recoverProfile(saved)
       // Retain the original private Site's pre-account guest table.
-      if (!saved && hosted && this.journal.player?.member && !this.journal.player.games.length) {
+      if (
+        !saved &&
+        hosted &&
+        !this.journal.player?.google &&
+        this.journal.player?.member &&
+        !this.journal.player.games.length
+      ) {
         this.profile = recoverProfile(await get('guest', store))
         if (this.profile.table) await this.persist()
       }

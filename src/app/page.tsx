@@ -137,10 +137,15 @@ function Game({ library }: { library: Library }) {
       void library.flush()
       void library.journal.flush()
     }
+    const signOut = (event: StorageEvent) => {
+      if (event.key === 'pieceful:logout') location.replace('/')
+    }
+    if (library.journal.player?.google) window.addEventListener('storage', signOut)
     window.addEventListener('online', reconnect)
     return () => {
       library.journal.notify = () => {}
       library.notify = () => {}
+      window.removeEventListener('storage', signOut)
       window.removeEventListener('online', reconnect)
     }
   }, [library])

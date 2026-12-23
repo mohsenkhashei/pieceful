@@ -38,18 +38,26 @@ export function Progress({ library }: { library: Library }) {
   const activeCount = collection.filter((src) => pictures.some((p) => p.src === src)).length
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const google = library.journal.player?.google
   async function account() {
-    if (!cloud) return
     setPending(true)
     setError('')
     try {
-      if (user) {
+      if (google) {
+        const res = await fetch('/logout', { method: 'POST' })
+        if (!res.ok) throw Error('Sign out failed')
+        try {
+          localStorage.setItem('pieceful:logout', String(Date.now()))
+        } finally {
+          location.replace('/')
+        }
+      } else if (user && cloud) {
         await library.flush()
         await cloud.logout()
-      } else await cloud.login()
+      } else await cloud?.login()
     } catch {
       setError(
-        user
+        user || google
           ? 'Couldn’t sign out. Try again.'
           : 'Sign-in didn’t finish. Check that popups are allowed, or keep playing as a guest.',
       )
@@ -63,7 +71,9 @@ export function Progress({ library }: { library: Library }) {
       <div className="player">
         <UserRound />
         <div>
-          <strong>{user?.displayName || (library.guest ? 'Guest' : 'Player')}</strong>
+          <strong>
+            {user?.displayName || (library.guest ? 'Guest' : google ? 'Google account' : 'Player')}
+          </strong>
           <small>
             {user && status === 'Synced' ? <CloudCheck /> : <HardDrive />}
             {library.journal.status || status}
@@ -74,9 +84,9 @@ export function Progress({ library }: { library: Library }) {
             Visitors
           </button>
         )}
-        {cloud && (
+        {(cloud || google) && (
           <button className="account" disabled={pending} onClick={account}>
-            {user ? (
+            {user || google ? (
               <>
                 <LogOut /> Sign out
               </>

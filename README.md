@@ -100,7 +100,7 @@ Each benchmark drives continuous pointer or wheel events, warms up for half a se
 
 ## Verified play and visits
 
-The Worker build uses D1. The existing private Site requires ChatGPT sign-in. Standalone Cloudflare hosting requires the owner key or a configured Cloudflare Access identity. Guests on guest-enabled builds may start three different pictures, then replay those pictures at any size. The server enforces this per guest cookie. Clearing cookies creates a new guest. Development without the Worker uses a browser-only limit.
+The Worker build uses D1. The existing private Site requires ChatGPT sign-in. Standalone Cloudflare hosting supports Google sign-in with separate private tables, or owner-only access. Guests on guest-enabled builds may start three different pictures, then replay those pictures at any size. The server enforces this per guest cookie. Clearing cookies creates a new guest. Development without the Worker uses a browser-only limit.
 
 **My progress → Moves** shows drops, rotations, edge collection and peeks for each session. Camera and pointer movements are excluded. IndexedDB queues moves during disconnections. The server assigns a game ID and seed, replays numbered moves and stores the first completion separately from the local save. Browser-only games from earlier builds stay local. Server times include breaks. Rapid sequences, repeated exact placements and implausibly fast finishes are flagged for review and excluded from verified scores. An automated player can imitate human play. Flags are signals for review.
 
@@ -109,6 +109,14 @@ The Worker build uses D1. The existing private Site requires ChatGPT sign-in. St
 ## Cloudflare Workers Builds
 
 Use the free plan with a D1 database named `pieceful`. Connect the GitHub repository to the `pieceful` Worker. Set the production branch to `develop`, disable preview branches, select Node 22.19 or newer, and set `D1_DATABASE_ID` as a build variable. Use `npm run ci` as the build command and `npm run deploy:cloudflare` as the deploy command. The build runs the tests, exports the UI and bundles the Worker. The deploy command checks the branch, applies D1 migrations, then publishes. Use a build token scoped to this account with Workers Scripts and D1 edit permissions.
+
+### Google sign-in for all players
+
+Create a Web application client in [Google Auth Platform](https://console.cloud.google.com/auth/clients) with an external audience and the exact HTTPS origin of the Worker under authorized JavaScript origins. Use the Google Identity Services popup with the default sign-in scopes. No client secret, billing account or redirect URI is needed by the Worker. Publish the Google sign-in app for external users.
+
+Set `OWNER_EMAIL` to the owner's Gmail address and `GOOGLE_CLIENT_ID` to the web client ID in the Worker's production runtime variables. The Google configuration takes precedence over the owner key. Remove the old verifier after testing. Only the verified owner Gmail account can open Visitors and inherit the original private table. Other players use their Google subject identifier. Signed-out visitors see only the sign-in page. Use **My progress → Sign out** to revoke the current session. D1 stores only a hash of the random session token, the player identifier and the seven-day expiration. Expired sessions are removed during sign-in.
+
+### Owner-only deployment
 
 For a private Worker without a billing account, set the encrypted production runtime variable `OWNER_KEY_HASH`. Generate a random owner key locally using the commands below. Store the key file outside the repository. Only paste the final digest into the dashboard. Open the Worker over HTTPS and enter the key from the file. The browser stores a bearer token in a secure HttpOnly cookie for seven days. The token remains valid on the server until you rotate the verifier. To revoke access, repeat with a fresh key file and replace the production variable.
 

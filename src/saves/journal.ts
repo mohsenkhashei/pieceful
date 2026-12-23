@@ -20,7 +20,7 @@ type Run = {
   revision: number
   score: number | null
 }
-type Player = { member: boolean; owner: boolean; key: string; games: Run[] }
+type Player = { google?: boolean; member: boolean; owner: boolean; key: string; games: Run[] }
 const store = createStore('pieceful-moves', 'events')
 const pendingStore = createStore('pieceful-outbox', 'pending')
 
@@ -36,6 +36,10 @@ async function api<T>(path: string, data?: unknown): Promise<T> {
         }
       : {}),
   })
+  if (response.status === 401) {
+    location.replace('/')
+    throw Error('Please sign in again.')
+  }
   const result = await response.json()
   if (!response.ok) throw Error(result.error || 'Please try again.')
   return result

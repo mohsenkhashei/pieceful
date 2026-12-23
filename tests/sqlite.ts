@@ -7,6 +7,7 @@ export function database(): Database {
   const sql = new DatabaseSync(':memory:')
   sql.exec(readFileSync('drizzle/0001_players.sql', 'utf8'))
   sql.exec(readFileSync('drizzle/0002_visits.sql', 'utf8'))
+  sql.exec(readFileSync('drizzle/0003_sessions.sql', 'utf8'))
   function prepare(query: string, ...params: (string | number | null)[]): Statement {
     const stmt = sql.prepare(query)
     return {

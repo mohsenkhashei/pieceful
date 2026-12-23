@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { googleSession } from './google'
 import { ownerSession } from './owner'
 import { visit, report } from './visits'
 import { dayNumber } from '../src/saves/challenge'
@@ -13,6 +14,7 @@ type Env = {
   ACCESS_AUD?: string
   OWNER_EMAIL?: string
   OWNER_KEY_HASH?: string
+  GOOGLE_CLIENT_ID?: string
 }
 type Game = {
   seed: number
@@ -60,7 +62,13 @@ const limit = () =>
   reply({ error: 'Guests can play three pictures. Replay one of them or sign in.' }, 403)
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-export async function api(request: Request, db: Database, user: string | null, owner = false) {
+export async function api(
+  request: Request,
+  db: Database,
+  user: string | null,
+  owner = false,
+  google = false,
+) {
   const url = new URL(request.url)
   const path = url.pathname
   const now = Date.now()
@@ -89,7 +97,13 @@ export async function api(request: Request, db: Database, user: string | null, o
     // Do not expose the guest cookie or platform identity.
     const key = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(player))
     return reply(
-      { key: Array.from(new Uint8Array(key)).join('-'), member: !!user, owner, games: results },
+      {
+        key: Array.from(new Uint8Array(key)).join('-'),
+        member: !!user,
+        owner,
+        google,
+        games: results,
+      },
       200,
       cookie,
     )
@@ -283,7 +297,12 @@ export default {
       const url = new URL(request.url)
       const site = url.hostname.endsWith('.chatgpt.site')
       let user: string | null
-      if (!site && env.OWNER_KEY_HASH && !env.ACCESS_TEAM) {
+      const google = !site && env.GOOGLE_CLIENT_ID
+      if (google) {
+        const session = await googleSession(request, env.DB, google, env.OWNER_EMAIL)
+        if (session instanceof Response) return session
+        user = session
+      } else if (!site && env.OWNER_KEY_HASH && !env.ACCESS_TEAM) {
         const session = await ownerSession(request, env.OWNER_KEY_HASH)
         if (session instanceof Response) return session
         user = session ? 'owner' : null
@@ -291,13 +310,15 @@ export default {
         user = await identity(request, env)
       }
       if (!user && !site) return new Response('Private game', { status: 403 })
-      const owner =
-        !!user &&
-        (!site ||
-          (!!env.OWNER_EMAIL &&
+      const owner = google
+        ? user === 'owner'
+        : site
+          ? !!user &&
+            !!env.OWNER_EMAIL &&
             request.headers.get('oai-authenticated-user-email')?.toLowerCase() ===
-              env.OWNER_EMAIL.toLowerCase()))
-      if (url.pathname.startsWith('/api/')) return await api(request, env.DB, user ?? null, owner)
+              env.OWNER_EMAIL.toLowerCase()
+          : !!user
+      if (url.pathname.startsWith('/api/')) return await api(request, env.DB, user, owner, !!google)
       const asset = await env.ASSETS.fetch(request)
       if (site) return asset
       const response = new Response(asset.body, asset)
