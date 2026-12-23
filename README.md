@@ -116,6 +116,8 @@ Create a Web application client in [Google Auth Platform](https://console.cloud.
 
 Set `OWNER_EMAIL` to the owner's Gmail address and `GOOGLE_CLIENT_ID` to the web client ID in the Worker's production runtime variables. The Google configuration takes precedence over the owner key. Remove the old verifier after testing. Only the verified owner Gmail account can open Visitors and inherit the original private table. Other players use their Google subject identifier. Signed-out visitors see only the sign-in page. Use **My progress → Sign out** to revoke the current session. D1 stores only a hash of the random session token, the player identifier and the seven-day expiration. Expired sessions are removed during sign-in.
 
+For Google brand verification, set the production runtime variable `GOOGLE_SITE_VERIFICATION` to the content value of the HTML tag from Search Console for the exact site URL. Keep it in place after verification so Google can recheck ownership.
+
 ### Owner-only deployment
 
 For a private Worker without a billing account, set the encrypted production runtime variable `OWNER_KEY_HASH`. Generate a random owner key locally using the commands below. Store the key file outside the repository. Only paste the final digest into the dashboard. Open the Worker over HTTPS and enter the key from the file. The browser stores a bearer token in a secure HttpOnly cookie for seven days. The token remains valid on the server until you rotate the verifier. To revoke access, repeat with a fresh key file and replace the production variable.

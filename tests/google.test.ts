@@ -93,6 +93,17 @@ it('separates Google users, preserves owner-only analytics and revokes sessions 
   expect(keys.size).toBe(3)
 })
 
+it('limits the Search Console tag to a valid configured value in the public page head', async () => {
+  const page = async (value?: string) =>
+    (await worker.fetch(new Request(origin), { ...env, GOOGLE_SITE_VERIFICATION: value })).text()
+  const html = await page('example_0-1')
+  expect(html.split('</head>')[0]).toContain(
+    '<meta name="google-site-verification" content="example_0-1">',
+  )
+  expect(await page()).not.toContain('google-site-verification')
+  expect(await page('"><script>')).not.toContain('google-site-verification')
+})
+
 it('allows policy pages without opening the gallery or the API', async () => {
   for (const page of ['/privacy', '/terms']) expect((await call(page)).status).toBe(200)
   for (const path of ['/index.html', '/gallery/g-63.webp', '/api/visitors'])

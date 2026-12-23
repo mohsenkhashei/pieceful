@@ -15,6 +15,7 @@ type Env = {
   OWNER_EMAIL?: string
   OWNER_KEY_HASH?: string
   GOOGLE_CLIENT_ID?: string
+  GOOGLE_SITE_VERIFICATION?: string
 }
 type Game = {
   seed: number
@@ -301,7 +302,13 @@ export default {
       if (google && request.method === 'GET' && ['/privacy', '/terms'].includes(url.pathname))
         return env.ASSETS.fetch(request)
       if (google) {
-        const session = await googleSession(request, env.DB, google, env.OWNER_EMAIL)
+        const session = await googleSession(
+          request,
+          env.DB,
+          google,
+          env.OWNER_EMAIL,
+          env.GOOGLE_SITE_VERIFICATION,
+        )
         if (session instanceof Response) return session
         user = session
       } else if (!site && env.OWNER_KEY_HASH && !env.ACCESS_TEAM) {

@@ -21,19 +21,25 @@ async function hash(token: string) {
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
 }
 
-function signIn(client: string) {
+function signIn(client: string, verification?: string) {
   const nonce = crypto.randomUUID()
+  const tag =
+    verification && /^[\w-]{1,256}$/.test(verification)
+      ? `<meta name="google-site-verification" content="${verification}">`
+      : ''
   return new Response(
     `<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${tag}
 <title>Pieceful · Sign in</title>
 <style>
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top left,#fffaf1,#f0dfc1);color:#243f33;font:1rem/1.5 system-ui}
 main{width:min(80vw,22rem);text-align:center;padding:3rem 1rem}h1{font:italic 3.8rem Georgia;margin:0}
 .g_id_signin{display:grid;justify-content:center;margin:2rem 0}small{display:block;color:#586052}
 a{color:inherit}
-</style>
-<main><h1>Pieceful</h1><p>Sign in to play jigsaw puzzles and keep track of your progress.</p>
+</style></head><body>
+<main><h1>Pieceful</h1><p>Choose a photo and piece together a jigsaw puzzle, from 50 to 1,000 pieces. Play at your own pace or try the daily challenge.</p>
+<p>Sign in to save your progress and collect finished puzzles.</p>
 <div id="g_id_onload" data-client_id="${client}" data-nonce="${nonce}" data-callback="startSession" data-auto_prompt="false"></div>
 <div class="g_id_signin" data-type="standard" data-size="large" data-shape="pill" data-width="260"></div>
 <p role="status" id="message"></p>
@@ -55,7 +61,7 @@ const script=document.createElement('script')
 script.src='https://accounts.google.com/gsi/client'
 script.onerror=retry
 document.head.append(script)
-</script></html>`,
+</script></body></html>`,
     {
       headers: {
         ...headers,
@@ -74,6 +80,7 @@ export async function googleSession(
   db: Database,
   client: string,
   ownerEmail?: string,
+  verification?: string,
 ) {
   const url = new URL(request.url)
   if (url.protocol !== 'https:' || !/^[\w-]+\.apps\.googleusercontent\.com$/.test(client))
@@ -139,5 +146,5 @@ export async function googleSession(
       .first<{ user_id: string }>()
     if (row) return row.user_id
   }
-  return request.method === 'GET' && url.pathname === '/' ? signIn(client) : denied()
+  return request.method === 'GET' && url.pathname === '/' ? signIn(client, verification) : denied()
 }
